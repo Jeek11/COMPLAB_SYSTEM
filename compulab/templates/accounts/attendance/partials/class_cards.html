@@ -1,0 +1,76 @@
+{% load attendance_card_tags %}
+<style>
+  .astat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin-bottom:22px; }
+  .astat { display:flex; align-items:center; gap:14px; padding:16px 18px; background:var(--surface,#fff); border:1px solid var(--border,#e2e6eb); border-left:4px solid var(--astat,#0f766e); border-radius:14px; box-shadow:0 1px 3px rgba(15,30,50,.05); }
+  .astat-icon { flex:none; width:46px; height:46px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; background:linear-gradient(135deg, var(--astat,#0f766e), var(--astat2,#14b8a6)); box-shadow:0 4px 10px rgba(15,30,50,.15); }
+  .astat-icon svg { width:23px; height:23px; }
+  .astat small { display:block; font-size:12px; color:var(--text-dim,#687385); }
+  .astat b { display:block; font-size:26px; line-height:1.15; font-weight:800; color:var(--text); }
+  .astat.s1 { --astat:#0f766e; --astat2:#2bb3a3; }
+  .astat.s2 { --astat:#2563eb; --astat2:#5b8def; }
+  .astat.s3 { --astat:#7c3aed; --astat2:#a77bf3; }
+  .astat.s4 { --astat:#d99614; --astat2:#f2b84b; }
+  .acls-head { margin:4px 2px 14px; }
+  .acls-head h2 { font-size:16px; font-weight:700; margin:0 0 4px; color:var(--text); }
+  .acls-head p { margin:0; font-size:13px; color:var(--text-dim,#687385); }
+  .acls-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  .acls-card { display:flex; flex-direction:column; gap:14px; padding:18px; color:inherit; text-decoration:none; background:var(--surface,#fff); border:1px solid var(--border,#e2e6eb); border-radius:16px; box-shadow:0 1px 3px rgba(15,30,50,.05); transition:border-color .15s, box-shadow .15s, transform .15s; }
+  .acls-card:hover, .acls-card:focus-visible { border-color:var(--green,#0f766e); box-shadow:0 8px 22px rgba(15,30,50,.09); transform:translateY(-2px); text-decoration:none; }
+  .acls-top { display:flex; align-items:center; gap:12px; }
+  .acls-icon { flex:none; width:46px; height:46px; border-radius:13px; display:flex; align-items:center; justify-content:center; background:var(--green-dim,#dff0ef); color:var(--green,#0f766e); }
+  .acls-icon svg { width:23px; height:23px; }
+  .acls-code { display:inline-block; padding:2px 9px; border-radius:7px; background:var(--green-dim,#dff0ef); color:var(--green,#0f766e); font-size:11.5px; font-weight:700; margin-bottom:4px; }
+  .acls-name { display:block; font-size:15px; font-weight:700; color:var(--text); overflow-wrap:anywhere; }
+  .acls-meta { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding-top:14px; border-top:1px solid var(--border,#e2e6eb); }
+  .acls-meta div { min-width:0; }
+  .acls-meta small { display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim,#687385); }
+  .acls-meta b { display:block; margin-top:2px; font-size:13px; font-weight:600; color:var(--text); }
+  .acls-open { margin-top:auto; display:flex; align-items:center; justify-content:space-between; font-size:12.5px; font-weight:600; color:var(--green,#0f766e); }
+  .acls-open svg { width:17px; height:17px; transition:transform .15s; }
+  .acls-card:hover .acls-open svg { transform:translateX(3px); }
+  .acls-empty { padding:30px 20px; text-align:center; color:var(--text-dim,#687385); font-size:13px; }
+</style>
+
+<section class="astat-grid" aria-label="Attendance overview">
+  <div class="astat s1"><span class="astat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v15H5.5A1.5 1.5 0 0 0 4 20.5v-15z"/><path d="M8 8h7M8 12h7"/></svg></span><div><small>Total Subjects</small><b>{{ overview_stats.subjects|default:0 }}</b></div></div>
+  <div class="astat s2"><span class="astat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/></svg></span><div><small>Total Students</small><b>{{ overview_stats.students|default:0 }}</b></div></div>
+  <div class="astat s3"><span class="astat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><div><small>Total Sessions</small><b>{{ overview_stats.sessions|default:0 }}</b></div></div>
+  <div class="astat s4"><span class="astat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>Sessions Today</small><b>{{ overview_stats.today|default:0 }}</b></div></div>
+</section>
+
+<section aria-labelledby="atl-section-title">
+  <div class="acls-head">
+    <h2 id="atl-section-title">View attendance logs</h2>
+    <p>Select a class roster to view its attendance summary, attendance, and Walk-in / Others for each session.</p>
+  </div>
+
+  <div class="acls-grid">
+    {% for c in class_cards %}
+      <a class="acls-card" id="class-{{ c.roster_key }}" href="{% url 'attendance_class_log' c.roster_key %}" aria-label="Open attendance log for {{ c.name }}">
+        <div class="acls-top">
+          <span class="acls-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"></rect><path d="M9 4.5V3h6v1.5M9 12l2 2 4-4"></path></svg>
+          </span>
+          <div>
+            {% with subject_code=c.name|attendance_subject_code subject_title=c.name|attendance_subject_title %}
+              {% if subject_code %}<span class="acls-code">{{ subject_code }}</span>{% endif %}
+              <span class="acls-name">{{ subject_title }}</span>
+            {% endwith %}
+          </div>
+        </div>
+        <div class="acls-meta">
+          <div><small>Sessions</small><b>{{ c.session_count }}</b></div>
+          <div><small>Lab</small><b>{{ c.latest_session.lab.name|default:"Not assigned" }}</b></div>
+          <div><small>Last session</small><b>{{ c.latest_session.date|date:"M d, Y" }}</b></div>
+          <div><small>Time</small><b>{{ c.latest_session.start_time|time:"g:i A" }}</b></div>
+        </div>
+        <div class="acls-open"><span>Open attendance</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+  {% if not class_cards %}
+    <div class="card"><p class="acls-empty">No class-roster subjects with enrolled students and scheduled sessions yet.</p></div>
+  {% endif %}
+</section>

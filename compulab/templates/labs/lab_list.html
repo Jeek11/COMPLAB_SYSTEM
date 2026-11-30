@@ -1,0 +1,344 @@
+{% extends base_template|default:"base.html" %}
+{% load static %}
+{% block title %}Manage Labs{% endblock %}
+
+{% block content %}
+
+
+<style>
+.ml{
+  --ml-bg:var(--bg); --ml-card:var(--surface); --ml-border:var(--border);
+  --ml-text:var(--text); --ml-dim:var(--text-dim); --ml-faint:var(--text-faint);
+  --ml-purple:var(--purple); --ml-green:var(--green); --ml-blue:var(--blue);
+  --ml-orange:var(--amber); --ml-red:var(--red); --ml-teal:#2dd4bf; --ml-lime:#84cc16; --ml-gold:var(--maintenance);
+  font-family:'Inter',sans-serif; background:var(--ml-bg); color:var(--ml-text);
+  margin:-20px; padding:20px; min-height:100%;
+}
+.ml h1,.ml h2,.ml h3{font-family:'Space Grotesk',sans-serif;}
+.ml a{color:var(--ml-blue); text-decoration:none;}
+.ml a:hover{text-decoration:underline;}
+.ml-card{background:var(--ml-card); border:1px solid var(--ml-border); border-radius:14px; padding:18px 20px; box-shadow:0 1px 2px rgba(0,0,0,.2);}
+
+.ml-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px;}
+.ml-metrics .ml-card{padding:16px 14px;min-width:0;}
+.ml-metric{display:flex;align-items:center;gap:11px;min-width:0;}
+.ml-metric > div:last-child{min-width:0;}
+.ml-metric-icon{border-radius:12px !important;}
+.ml-metric-label{line-height:1.35;}
+@media(max-width:1080px){.ml-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:680px){.ml-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}.ml-metrics .ml-card{padding:13px 10px;}}
+@media(max-width:390px){.ml-metrics{grid-template-columns:1fr;}}
+.ml-metric{display:flex;align-items:center;gap:11px;}
+.ml-metric-icon{width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 8px rgba(0,0,0,.25);}
+.ml-metric-icon svg{width:19px; height:19px;}
+.ml-metric-label{font-size:11px; color:var(--ml-dim); font-weight:600; text-transform:uppercase; letter-spacing:.03em;}
+.ml-metric-val{font-size:21px; font-weight:700; letter-spacing:-0.01em; margin-top:2px;}
+.ml-metric-sub{font-size:11px; color:var(--ml-faint); margin-top:2px;}
+.ic-teal{background:linear-gradient(160deg, color-mix(in srgb, var(--ml-teal) 30%, white) 0%, color-mix(in srgb, var(--ml-teal) 60%, white) 55%, color-mix(in srgb, var(--ml-teal) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ml-teal) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ml-teal) 55%, black 35%);}
+.ic-blue{background:linear-gradient(160deg, color-mix(in srgb, var(--ml-blue) 30%, white) 0%, color-mix(in srgb, var(--ml-blue) 60%, white) 55%, color-mix(in srgb, var(--ml-blue) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ml-blue) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ml-blue) 55%, black 35%);}
+.ic-green{background:linear-gradient(160deg, color-mix(in srgb, var(--ml-green) 30%, white) 0%, color-mix(in srgb, var(--ml-green) 60%, white) 55%, color-mix(in srgb, var(--ml-green) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ml-green) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ml-green) 55%, black 35%);}
+.ic-purple{background:linear-gradient(160deg, color-mix(in srgb, var(--ml-purple) 30%, white) 0%, color-mix(in srgb, var(--ml-purple) 60%, white) 55%, color-mix(in srgb, var(--ml-purple) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ml-purple) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ml-purple) 55%, black 35%);}
+.ic-orange{background:linear-gradient(160deg, color-mix(in srgb, var(--ml-orange) 30%, white) 0%, color-mix(in srgb, var(--ml-orange) 60%, white) 55%, color-mix(in srgb, var(--ml-orange) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ml-orange) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ml-orange) 55%, black 35%);}
+.ic-red{background:linear-gradient(160deg, color-mix(in srgb, var(--ml-red) 30%, white) 0%, color-mix(in srgb, var(--ml-red) 60%, white) 55%, color-mix(in srgb, var(--ml-red) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ml-red) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ml-red) 55%, black 35%);}
+
+.ml-btn{display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:8px; border:1px solid var(--ml-border); background:var(--ml-card); color:var(--ml-text); font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap;}
+.ml-btn:hover{border-color:var(--ml-faint);}
+.ml-btn svg{width:14px; height:14px;}
+
+.ml-row-main{display:grid; grid-template-columns:1fr 300px; gap:16px; align-items:start;}
+.ml-section-title{font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ml-text); margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;}
+.ml-section-title a{font-size:12px; font-weight:500; text-transform:none; letter-spacing:0;}
+
+.ml-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:16px; align-items:stretch;}
+
+/* ---- Laboratory card ---------------------------------------------------- */
+.ml-lab-card{display:flex; flex-direction:column; gap:14px; min-width:0; padding:18px; container-type:inline-size;}
+.ml-lab-head{display:grid; grid-template-columns:42px minmax(0,1fr) auto; column-gap:12px; align-items:start;}
+.ml-lab-icon{width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+.ml-lab-icon svg{width:20px; height:20px;}
+.ml-lab-title{min-width:0;}
+.ml-lab-tag{font-size:11px; color:var(--ml-faint); font-weight:600; letter-spacing:.02em; line-height:1.3;}
+.ml .ml-lab-name{font-family:'Inter',sans-serif; font-weight:700; font-size:14.5px; line-height:1.3; color:var(--ml-text); margin:1px 0 0;
+  overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+.ml-lab-room{font-size:12px; color:var(--ml-dim); display:flex; align-items:center; gap:5px; margin-top:3px; min-width:0;}
+.ml-lab-room svg{width:12px; height:12px; flex-shrink:0; color:var(--ml-faint);}
+.ml-lab-room span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;}
+
+.ml-open-badge{display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 9px; border-radius:999px; font-size:11px; font-weight:700;
+  letter-spacing:.02em; white-space:nowrap; border:1px solid currentColor; line-height:1; margin-top:1px;}
+.ml-open-badge.is-open{color:var(--ml-green); background:color-mix(in srgb, var(--ml-green) 12%, transparent);}
+.ml-open-badge.is-closed{color:var(--ml-red); background:color-mix(in srgb, var(--ml-red) 12%, transparent);}
+.ml-open-dot{width:6px; height:6px; border-radius:50%; background:currentColor; flex-shrink:0;}
+
+.ml-lab-info{margin:0; padding:12px 0 0; border-top:1px solid var(--ml-border); display:flex; flex-direction:column; gap:7px;}
+.ml-info-row{display:grid; grid-template-columns:92px minmax(0,1fr); column-gap:10px; align-items:center; font-size:12.5px; line-height:1.4; min-width:0;}
+.ml-info-row dt{display:flex; align-items:center; gap:7px; color:var(--ml-dim); font-weight:500; white-space:nowrap;}
+.ml-info-row dt svg{width:13px; height:13px; flex-shrink:0; color:var(--ml-faint);}
+.ml-info-row dd{margin:0; color:var(--ml-text); font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.ml-muted{color:var(--ml-faint); font-weight:500;}
+
+.ml-stats{list-style:none; margin:0; padding:12px 0 0; border-top:1px solid var(--ml-border); display:flex; flex-direction:column; gap:4px;}
+.ml-stat-row{display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:10px; align-items:center; font-size:12.5px; line-height:1.5;}
+.ml-stat-label{display:flex; align-items:center; gap:8px; color:var(--ml-dim); min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.ml-stat-dot{width:8px; height:8px; border-radius:50%; flex-shrink:0;}
+.ml-stat-val{font-weight:600; color:var(--ml-text); text-align:right; font-variant-numeric:tabular-nums; min-width:2ch;}
+
+/* margin-top:auto pins utilization + actions to the card bottom, so cards in one row line up. */
+.ml-util{margin-top:auto;}
+.ml-util-label{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:11.5px; color:var(--ml-dim); margin-bottom:6px;}
+.ml-util-pct{color:var(--ml-text); font-weight:600; font-variant-numeric:tabular-nums;}
+.ml-util-bar{height:6px; border-radius:4px; background:var(--ml-border); overflow:hidden;}
+.ml-util-fill{height:100%; max-width:100%; border-radius:4px; background:var(--ml-green);}
+
+.ml-btn{display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:8px; border:1px solid var(--ml-border); background:var(--ml-card); color:var(--ml-text); font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap;}
+.ml-btn:hover{border-color:var(--ml-faint);}
+.ml-btn svg{width:14px; height:14px;}
+
+/* Three equal-width buttons + a square Delete, all 34px tall. */
+.ml-card-actions{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) 34px; gap:6px; align-items:stretch; min-width:0;}
+.ml .ml-card-actions .ml-btn{height:34px; padding:0 6px; justify-content:center; font-size:12px; min-width:0; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; text-decoration:none;}
+.ml-card-actions .ml-delete-form{display:flex; margin:0;}
+.ml-card-actions .ml-delete-form .ml-icon-btn{box-sizing:border-box; width:34px; height:34px; padding:0;}
+/* A very narrow card: actions in two rows, Delete fills its cell. */
+@container (max-width:250px){
+  .ml-card-actions{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ml-card-actions .ml-delete-form .ml-icon-btn{width:100%;}
+  .ml-info-row{grid-template-columns:84px minmax(0,1fr);}
+}
+
+.ml-icon-btn{width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius:7px; border:1px solid var(--ml-border); background:var(--ml-card); color:var(--ml-dim); cursor:pointer; flex-shrink:0;}
+.ml-icon-btn svg{width:14px; height:14px;}
+.ml-icon-btn:hover{border-color:var(--ml-faint); color:var(--ml-text);}
+.ml-icon-btn.danger:hover{border-color:var(--ml-red); color:var(--ml-red);}
+
+.ml-add-tile{border:1.5px dashed var(--ml-border); border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:30px 20px; text-align:center; min-height:220px;}
+.ml-add-tile:hover{border-color:var(--ml-green);}
+.ml-add-tile .plus-circle{width:44px; height:44px; border-radius:50%; border:1.5px solid var(--ml-green); color:var(--ml-green); display:flex; align-items:center; justify-content:center;}
+.ml-add-tile .plus-circle svg{width:20px; height:20px;}
+.ml-add-tile .title{color:var(--ml-green); font-weight:700; font-size:14.5px;}
+.ml-add-tile .desc{color:var(--ml-faint); font-size:12px;}
+
+.ml-overview-item{margin-bottom:12px;}
+.ml-overview-item:last-child{margin-bottom:0;}
+.ml-overview-top{display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px;}
+.ml-overview-top .val{font-weight:700; color:var(--ml-text);}
+.ml-overview-bar{height:6px; border-radius:4px; background:var(--ml-border); overflow:hidden;}
+.ml-overview-fill{height:100%; border-radius:4px;}
+
+.ml-quick-action{display:flex; align-items:center; gap:10px; padding:10px 0; font-size:13px; color:var(--ml-text); border-bottom:1px solid var(--ml-border);}
+.ml-quick-action:last-child{border-bottom:none;}
+.ml-quick-action svg{width:16px; height:16px; flex-shrink:0; color:var(--ml-dim);}
+
+.ml-feed-item{display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid var(--ml-border);}
+.ml-feed-item:first-child{padding-top:0;}
+.ml-feed-item:last-child{border-bottom:none; padding-bottom:0;}
+.ml-feed-icon{width:26px; height:26px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center;}
+.ml-feed-icon svg{width:13px; height:13px;}
+.ml-feed-title{font-size:12.5px; font-weight:500; color:var(--ml-text); line-height:1.35;}
+.ml-feed-time{font-size:10.5px; color:var(--ml-faint); margin-top:1px;}
+
+.ml-empty{color:var(--ml-faint); font-size:13px; text-align:center; padding:24px 0;}
+
+@media (max-width:1200px) and (min-width:861px){
+  .ml-row-main{grid-template-columns:1fr;}
+}
+@media (max-width:860px){
+  .ml-metrics{ gap:8px; }
+  .ml-row-main{ grid-template-columns:1fr; gap:8px; }
+  .ml-grid{ grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+}
+@media (max-width:560px){
+  .ml-grid{ grid-template-columns:minmax(0,1fr); }
+  .ml-lab-card{ padding:16px; }
+}
+</style>
+
+<div class="ml">
+
+  <div class="page-header" style="margin-bottom:18px;">
+    <div>
+      <h1 style="font-size:20px; font-weight:600; margin:0;">Manage Labs</h1>
+      <div class="sub" style="color:var(--ml-dim); font-size:13px; margin-top:4px;">
+        Laboratory rooms and registered computers at a glance
+      </div>
+    </div>
+  </div>
+
+  {% if duplicate_ip_pcs %}
+    <div class="ml-card" style="margin-bottom:16px; border-color:var(--ml-red); background:rgba(239,68,68,0.08);">
+      <div style="display:flex; align-items:flex-start; gap:10px;">
+        <span style="font-size:18px; line-height:1;">⚠</span>
+        <div>
+          <strong style="color:var(--ml-red);">Duplicate IP address detected</strong>
+          <div style="font-size:12.5px; color:var(--ml-dim); margin-top:4px;">
+            The system tells PCs apart by IP address. Two or more PCs below share the same IP, so
+            whichever one the system finds first will keep "winning" — the other PC's lock screen will
+            keep showing the wrong PC ID even after you register it correctly. Give each PC its own
+            unique IP address to fix this.
+          </div>
+          <div style="margin-top:10px; display:flex; flex-direction:column; gap:4px;">
+            {% for pc in duplicate_ip_pcs %}
+              <div style="font-size:12.5px;">
+                <code style="background:var(--ml-bg); padding:1px 6px; border-radius:4px;">{{ pc.ip_address }}</code>
+                — <strong>{{ pc.pc_id }}</strong> ({{ pc.lab.name }})
+                <a href="{% url 'pc_edit' pc.pk %}" class="js-modal-link" style="margin-left:6px;">Edit &rarr;</a>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {# Real counts come from LabListView context (unfiltered across the system). #}
+  <div class="ml-metrics" aria-label="Laboratory overview statistics">
+    <div class="ml-card ml-metric">
+      <div class="ml-metric-icon ic-purple">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div><div class="ml-metric-label">Total Labs</div><div class="ml-metric-val">{{ total_labs }}</div></div>
+    </div>
+    <div class="ml-card ml-metric">
+      <div class="ml-metric-icon ic-orange">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0" stroke-linecap="round"/></svg>
+      </div>
+      <div><div class="ml-metric-label">In Use</div><div class="ml-metric-val">{{ in_use_count }}</div></div>
+    </div>
+    <div class="ml-card ml-metric">
+      <div class="ml-metric-icon ic-green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div><div class="ml-metric-label">Available / Online</div><div class="ml-metric-val">{{ available_count }}</div>{% if blocked_count %}<div style="font-size:11.5px; color:var(--text-dim); margin-top:2px">{{ blocked_count }} blocked</div>{% endif %}</div>
+    </div>
+    <div class="ml-card ml-metric">
+      <div class="ml-metric-icon ic-red">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01" stroke-linecap="round"/></svg>
+      </div>
+      <div><div class="ml-metric-label">Offline</div><div class="ml-metric-val">{{ offline_count }}</div></div>
+    </div>
+
+
+  </div> <!-- Close the top summary metrics grid; restore original lower card layout -->
+  <div class="ml-row-main">
+    <div>
+      <div class="ml-grid">
+        {% for c in lab_cards %}
+          <article class="ml-card ml-lab-card" aria-labelledby="ml-lab-name-{{ c.lab.pk }}">
+            {# Header: icon | tag + name + room | Open/Closed badge (top-right, never overlaps the name) #}
+            <header class="ml-lab-head">
+              <div class="ml-lab-icon {% cycle 'ic-teal' 'ic-blue' 'ic-green' 'ic-purple' 'ic-orange' as labcolor %}" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </div>
+              <div class="ml-lab-title">
+                <div class="ml-lab-tag">Lab {{ forloop.counter|stringformat:"02d" }}</div>
+                <h3 class="ml-lab-name" id="ml-lab-name-{{ c.lab.pk }}" title="{{ c.lab.name }}">{{ c.lab.name }}</h3>
+                {% if c.lab.location %}
+                  <div class="ml-lab-room" title="{{ c.lab.location }}">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" stroke-width="1.8"/></svg>
+                    <span>{{ c.lab.location }}</span>
+                  </div>
+                {% endif %}
+              </div>
+              {% if c.is_open %}
+                <span class="ml-open-badge is-open" title="Open now · {{ c.lab.schedule_label }}"><span class="ml-open-dot" aria-hidden="true"></span>Open</span>
+              {% else %}
+                <span class="ml-open-badge is-closed" title="Closed now · {{ c.lab.schedule_label }}"><span class="ml-open-dot" aria-hidden="true"></span>Closed</span>
+              {% endif %}
+            </header>
+
+            {# Details: fixed label column + value column; long values ellipsize (full text in the tooltip) #}
+            <dl class="ml-lab-info">
+              <div class="ml-info-row">
+                <dt><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>In-Charge</dt>
+                <dd title="{% if c.incharge %}{{ c.incharge.display_name }}{% else %}Unassigned{% endif %}">{% if c.incharge %}{{ c.incharge.display_name }}{% else %}<span class="ml-muted">Unassigned</span>{% endif %}</dd>
+              </div>
+              <div class="ml-info-row">
+                <dt><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Capacity</dt>
+                <dd>{{ c.total }} Computer{{ c.total|pluralize }}</dd>
+              </div>
+              <div class="ml-info-row">
+                <dt><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Days</dt>
+                <dd title="{{ c.lab.operating_days_label }}">{{ c.lab.operating_days_label }}</dd>
+              </div>
+              <div class="ml-info-row">
+                <dt><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Hours</dt>
+                <dd>{{ c.lab.opening_time|time:"g:i A" }} – {{ c.lab.closing_time|time:"g:i A" }}</dd>
+              </div>
+            </dl>
+
+            <ul class="ml-stats" aria-label="PC status counts">
+              <li class="ml-stat-row"><span class="ml-stat-label"><span class="ml-stat-dot" style="background:var(--ml-green)"></span>Online</span><span class="ml-stat-val">{{ c.online }}</span></li>
+              <li class="ml-stat-row"><span class="ml-stat-label"><span class="ml-stat-dot" style="background:var(--ml-orange)"></span>In Use</span><span class="ml-stat-val">{{ c.in_use }}</span></li>
+              <li class="ml-stat-row"><span class="ml-stat-label"><span class="ml-stat-dot" style="background:var(--ml-blue)"></span>Available</span><span class="ml-stat-val">{{ c.available }}</span></li>
+              <li class="ml-stat-row"><span class="ml-stat-label"><span class="ml-stat-dot" style="background:var(--ml-gold)"></span>Under Maintenance</span><span class="ml-stat-val">{{ c.maintenance }}</span></li>
+              <li class="ml-stat-row"><span class="ml-stat-label"><span class="ml-stat-dot" style="background:var(--ml-red)"></span>Offline</span><span class="ml-stat-val">{{ c.offline }}</span></li>
+            </ul>
+
+            <div class="ml-util">
+              <div class="ml-util-label"><span>Utilization Rate</span><span class="ml-util-pct">{{ c.utilization_pct }}%</span></div>
+              <div class="ml-util-bar" role="progressbar" aria-label="Utilization rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ c.utilization_pct }}"><div class="ml-util-fill" style="width:{{ c.utilization_pct }}%;"></div></div>
+            </div>
+
+            <div class="ml-card-actions">
+              <a href="{% url 'pc_status' %}?lab={{ c.lab.pk }}" class="ml-btn">View PCs</a>
+              <a href="{% url 'lab_update' c.lab.pk %}" class="ml-btn js-modal-link">Edit Lab</a>
+              <a href="{% url 'pc_create' %}?lab={{ c.lab.pk }}" class="ml-btn js-modal-link">Add PC</a>
+              <form method="post" action="{% url 'lab_delete' c.lab.pk %}" class="ml-delete-form"
+                    onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete this lab?', text: 'This action cannot be undone. {{ c.lab.name|escapejs }}{% if c.total %} and its {{ c.total }} PC{{ c.total|pluralize }}{% endif %} will be removed.', confirmButtonText: 'Yes, delete lab'}); return false;">
+                {% csrf_token %}
+                <button type="submit" class="ml-icon-btn danger" title="Delete lab" aria-label="Delete {{ c.lab.name }}">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </form>
+            </div>
+          </article>
+        {% empty %}
+          <div class="ml-card"><p class="ml-empty">No laboratories registered yet.</p></div>
+        {% endfor %}
+
+        <a href="{% url 'lab_create' %}" class="ml-card ml-add-tile js-modal-link">
+          <div class="plus-circle">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+          <div class="title">Add New Laboratory</div>
+
+        </a>
+      </div>
+    </div>
+
+    <div>
+      <div class="ml-card" style="margin-bottom:16px;">
+        <div class="ml-section-title">Today's Lab Overview</div>
+        {% for o in lab_overview %}
+          <div class="ml-overview-item">
+            <div class="ml-overview-top"><span>{{ o.lab.name }}</span><span class="val">{{ o.pct }}%</span></div>
+            <div class="ml-overview-bar"><div class="ml-overview-fill" style="width:{{ o.pct }}%; background:{% cycle 'var(--ml-blue)' 'var(--ml-green)' 'var(--ml-lime)' 'var(--ml-purple)' 'var(--ml-orange)' %};"></div></div>
+          </div>
+        {% empty %}
+          <p class="ml-empty">No labs yet.</p>
+        {% endfor %}
+        <div style="margin-top:8px;"><a href="{% url 'report_lab_utilization' %}">View Full Report &rarr;</a></div>
+      </div>
+
+      <div class="ml-card" style="margin-bottom:16px;">
+        <div class="ml-section-title">Quick Actions</div>
+        <a href="{% url 'lab_create' %}" class="ml-quick-action js-modal-link">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          Add Laboratory
+        </a>
+        <a href="{% url 'pc_create' %}" class="ml-quick-action js-modal-link">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4M12 8v3M10.5 9.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Add Computer
+        </a>
+        
+        <a href="{% url 'pc_status_export' %}?format=pdf" class="ml-quick-action">
+          <svg viewBox="0 0 24 24"><use href="#icon-pdf-doc"/></svg>
+          Export PC Status Report
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

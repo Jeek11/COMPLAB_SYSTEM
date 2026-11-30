@@ -1,0 +1,75 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{% if object %}Edit Lab{% else %}Add Lab{% endif %}{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>{% if object %}Edit lab{% else %}Add new lab{% endif %}</h1>
+    {% if object %}<div class="sub">{{ object.name }}</div>{% endif %}
+  </div>
+</div>
+
+{# In the modal the card fills the medium (680px) modal; on the full page it keeps a readable width. #}
+<div class="card"{% if not is_modal %} style="max-width:680px"{% endif %}>
+  <form method="post" novalidate
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: '{% if object %}Save changes?{% else %}Create this lab?{% endif %}', text: '{% if object %}Details for {{ object.name|escapejs }} will be updated.{% else %}A new lab will be added to the system.{% endif %}', icon: 'question', confirmButtonText: '{% if object %}Yes, save{% else %}Yes, create{% endif %}', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="form-errors">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    {# two columns on desktop, one under 768px (shared .form-row rule) #}
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.name.id_for_label }}">Lab name</label>
+        {{ form.name }}
+        {% if form.name.errors %}<div class="form-errors">{{ form.name.errors|join:", " }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="{{ form.location.id_for_label }}">Location</label>
+        {{ form.location }}
+        {% if form.location.errors %}<div class="form-errors">{{ form.location.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    {# Operating days — same checkbox pattern as the Class Roster "Meeting day(s)" field. #}
+    <div class="form-group">
+      <label class="form-label">Operating days</label>
+      {{ form.operating_days_submitted }}
+      <div id="{{ form.operating_days.auto_id }}" role="group" aria-label="Operating days" style="display:flex; flex-wrap:wrap; gap:12px; padding:8px 0;">
+        {% for checkbox in form.operating_days %}
+          <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:400; cursor:pointer;">
+            {{ checkbox.tag }} {{ checkbox.choice_label }}
+          </label>
+        {% endfor %}
+      </div>
+      <div class="form-help">Reservations, recurring classes and normal PC check-ins are only allowed on the checked days, between the opening and closing time below.</div>
+      {% if form.operating_days.errors %}<div class="form-errors">{{ form.operating_days.errors|join:", " }}</div>{% endif %}
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.opening_time.id_for_label }}">Opening time</label>
+        {{ form.opening_time }}
+        {% if form.opening_time.help_text %}<div class="form-help">{{ form.opening_time.help_text }}</div>{% endif %}
+        {% if form.opening_time.errors %}<div class="form-errors">{{ form.opening_time.errors|join:", " }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="{{ form.closing_time.id_for_label }}">Closing time</label>
+        {{ form.closing_time }}
+        {% if form.closing_time.help_text %}<div class="form-help">{{ form.closing_time.help_text }}</div>{% endif %}
+        {% if form.closing_time.errors %}<div class="form-errors">{{ form.closing_time.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary">{% if object %}<svg class="btn-icon"><use href="#icon-save"/></svg> Save changes{% else %}<svg class="btn-icon"><use href="#icon-plus"/></svg> Create lab{% endif %}</button>
+      <a href="{% url 'lab_list' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

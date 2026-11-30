@@ -1,0 +1,17 @@
+{% comment %}
+Choice field shown as "pill" buttons: real radio inputs with the field's own name,
+values and current value (so the POST is identical to the old <select>). Keyboard:
+Tab into the group, arrow keys move, Space selects; focus ring via :focus-visible.
+Works without JavaScript. Expects `field` (a BoundField) and `legend`; `tone` adds
+the priority badge colours (ir2-pill--low/medium/high).
+{% endcomment %}
+<fieldset class="form-group ir2-pills-field">
+  <legend class="form-label">{{ legend }}</legend>
+  <div class="ir2-pills">
+    {% for value, label in field.field.choices %}
+      <input class="ir2-pill-input" type="radio" name="{{ field.html_name }}" id="{{ field.auto_id }}_{{ forloop.counter0 }}" value="{{ value }}"{% if field.value|stringformat:"s" == value|stringformat:"s" %} checked{% endif %}>
+      <label class="ir2-pill{% if tone %} ir2-pill--{{ value }}{% endif %}" for="{{ field.auto_id }}_{{ forloop.counter0 }}">{{ label }}</label>
+    {% endfor %}
+  </div>
+  {% if field.errors %}<div class="form-errors">{{ field.errors|join:", " }}</div>{% endif %}
+</fieldset>

@@ -1,0 +1,44 @@
+CompuLab — Functional Requester Type Dropdown Fix (UI-only)
+
+CORRECTION
+Schedules & Requests > Log a Reservation > Requester Type dropdown now has:
+- Instructor
+- Student
+- Walk-in
+- Override Check-in              [NEW inside dropdown]
+- Manual Unlock (Guest)          [NEW inside dropdown]
+
+Choosing Override Check-in or Manual Unlock immediately OPENS the respective
+EXISTING timed-access form in the CompuLab modal. Select lab, PC, duration,
+and registered user (override) or guest name (manual unlock) there; submit
+from that form. The original server endpoints enforce role permissions,
+input validation, duration checks and logging. No fake reservation is created.
+
+The two buttons are removed from PC Power Status. This patch corrects both
+templates, so it works whether or not you applied the earlier Move Buttons Fix.
+
+INSTALL — Windows:
+1. STOP the running Django server with Ctrl+C and backup these files:
+     compulab/templates/scheduling/request_new.html
+     compulab/templates/labs/pc_status.html
+2. Extract this ZIP and open its outer `compulab` folder.
+3. Copy the INNER `compulab` folder into your existing project root:
+     C:\Users\YourUsername\Desktop\CompuLab
+   MERGE folders and REPLACE matching files. Do not nest directories.
+   Or extract the ZIP directly into C:\Users\YourUsername\Desktop
+4. Start Django again from your project root:
+   .\.venv\Scripts\python.exe manage.py check
+   .\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+5. Browser: Ctrl+Shift+R, then Schedules & Requests > Log a Reservation.
+   Open the Requester Type dropdown and select the new options.
+
+NO DATABASE MIGRATION. Two HTML templates only.
+Requires the previously installed Timed Override/Manual Unlock patch and
+updated compatible PC Agent for timed auto-relocking on the workstation.
+Selecting an action does not immediately unlock a PC; completing its separate
+form sends the unlock to the selected PC. A live, reachable Agent is required
+to send an immediate command, but no public internet is needed on the LAN.
+
+If edits do not appear, verify the running Django project is the same directory
+where these templates were copied. If a user role lacks permission for a
+chosen action, the server correctly returns 403.

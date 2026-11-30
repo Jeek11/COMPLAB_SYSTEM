@@ -1,0 +1,40 @@
+CompuLab — MOVE Override & Manual Unlock Buttons (UI Fix)
+
+This patch MOVES the two shortcut buttons, rather than merely adding duplicates.
+
+After patch:
+  Schedules & Requests -> Log reservation -> Requester type
+     [Override Check-in] [Manual Unlock]
+  PC Power Status -> only [Check now] in the header
+
+The existing Override Check-in / Manual Unlock URLs, authorization, access
+logging, and timed expiration remain unchanged. There are no migrations.
+
+INSTALL (Windows):
+1. Back up these two existing files in the project:
+   compulab/templates/labs/pc_status.html
+   compulab/templates/scheduling/request_new.html
+2. STOP Django (Ctrl+C) on the server PC.
+3. Extract this ZIP, and open its top-level `compulab` folder.
+   Copy the INNER `compulab` folder into your Django project root
+   C:\Users\YourUsername\Desktop\CompuLab
+   (merge folders and REPLACE matching files).
+   EASIER: Expand-Archive into C:\Users\YourUsername\Desktop, not
+   C:\Users\YourUsername\Desktop\CompuLab (prevents nesting).
+4. Restart Django:
+   cd C:\Users\YourUsername\Desktop\CompuLab
+   .\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+5. Browser: Ctrl+Shift+R. Open Schedules & Requests -> Log reservation,
+   and inspect the Requester type field. Check PC Power Status has Check now only.
+
+REQUIREMENTS:
+- Based on the previously supplied Offline + Reservation + Timed Access
+  combined patch (or equivalent compatible templates).
+- Existing Timed Access patch and matching Windows Agent must already be
+  installed for timed unlock expiry. This patch moves UI buttons only.
+- This is NOT a requester type database change: the buttons open independent
+  timed PC access dialogs and do NOT create a reservation.
+
+IF YOU STILL SEE THE OLD BUTTONS:
+Verify your running Django project path, and that these files in that SAME
+project were replaced. A migration won't update HTML templates.

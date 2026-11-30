@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Lab monitor{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Lab monitor</h1>
+    <div class="sub">
+      Read-only copy of what the lab server reported.
+      {% if last_seen %}Last update from the lab server: {{ last_seen|timesince }} ago.{% else %}The lab server has not reported yet.{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if not edge_fresh %}
+<div class="card" style="border-left:3px solid #facc15;margin-bottom:14px">
+  <strong>The lab server is not reporting right now.</strong>
+  {% if last_seen %}What you see is as of {{ last_seen|date:"M j, Y g:i A" }}.{% else %}Nothing has arrived yet.{% endif %}
+  The lab keeps working offline, and everything is sent when its connection returns.
+</div>
+{% endif %}
+
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+  {% for key, label in tabs %}
+    <a class="action-btn {% if tab == key %}primary{% endif %}" href="?tab={{ key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<form method="get" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <label>Lab<br>
+    <select name="lab">
+      <option value="">All labs</option>
+      {% for l in labs %}<option value="{{ l }}" {% if l == lab %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if tab != 'pcs' %}
+  <label>Search<br><input type="text" name="q" value="{{ q }}" placeholder="name, ID, PC, page…"></label>
+  {% endif %}
+  {% if tab == 'activity' or tab == 'actions' %}
+  <label>Date<br><input type="date" name="date" value="{{ day }}"></label>
+  {% endif %}
+  {% if tab == 'issues' %}
+  <label>Status<br>
+    <select name="status">
+      <option value="">Any</option>
+      {% for value, label in issue_statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <button type="submit" class="action-btn">Filter</button>
+</form>
+
+{% if tab == 'pcs' %}
+  {% for lab_name, pcs in pc_groups %}
+  <div class="card" style="margin-bottom:14px">
+    <h3 style="margin-top:0">{{ lab_name }}</h3>
+    <table class="table">
+      <thead><tr><th>PC</th><th>Status</th><th>In use by</th><th>Last active</th></tr></thead>
+      <tbody>
+      {% for pc in pcs %}
+        <tr>
+          <td>{{ pc.pc_id }}</td>
+          <td><span class="status-pill pill-{{ pc.status }}">{{ pc.status_label }}</span></td>
+          <td>{% if pc.current_user %}{{ pc.current_user }}{% if pc.is_guest %} (guest){% elif pc.current_user_id_number %} · {{ pc.current_user_id_number }}{% endif %}{% else %}—{% endif %}</td>
+          <td>{% if pc.last_active %}{{ pc.last_active|timesince }} ago{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% empty %}
+  <div class="card"><p class="empty">No PCs reported yet.</p></div>
+  {% endfor %}
+
+{% elif tab == 'activity' %}
+<div class="card">
+  <table class="table">
+    <thead><tr><th>When</th><th>Lab · PC</th><th>User</th><th>Window</th><th>Page</th></tr></thead>
+    <tbody>
+    {% for a in page %}
+      <tr>
+        <td style="white-space:nowrap">{{ a.captured_at|date:"M j, g:i:s A" }}</td>
+        <td>{{ a.lab_name }} · {{ a.pc_id }}</td>
+        <td>{% if a.student_name %}{{ a.student_name }}{% elif a.guest_name %}{{ a.guest_name }} (guest){% else %}—{% endif %}{% if a.via_override %} · override{% endif %}</td>
+        <td>{{ a.window_title|default:"—" }}</td>
+        <td style="word-break:break-all">{{ a.page_url|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5"><p class="empty">No activity reported.</p></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif tab == 'actions' %}
+<div class="card">
+  <table class="table">
+    <thead><tr><th>When</th><th>Action</th><th>By</th><th>About</th><th>PC</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for a in page %}
+      <tr>
+        <td style="white-space:nowrap">{{ a.created_at|date:"M j, g:i A" }}</td>
+        <td><span class="status-pill pill-{{ a.action }}">{{ a.action }}</span></td>
+        <td>{{ a.actor|default:"—" }}</td>
+        <td>{{ a.target_identifier|default:"—" }}</td>
+        <td>{% if a.pc_id %}{{ a.lab_name }} · {{ a.pc_id }}{% else %}—{% endif %}</td>
+        <td>{{ a.details|default:"" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6"><p class="empty">Nothing reported.</p></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% else %}
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Title</th><th>PC / Lab</th><th>Type</th><th>Priority</th><th>Status</th><th>Reported by</th><th>Reported</th></tr></thead>
+    <tbody>
+    {% for i in page %}
+      <tr>
+        <td>{{ i.title }}{% if i.description %}<div style="opacity:.7;font-size:.85em">{{ i.description|truncatechars:140 }}</div>{% endif %}</td>
+        <td>{{ i.pc_id|default:"—" }} · {{ i.lab_name }}</td>
+        <td>{{ i.issue_type }}</td>
+        <td><span class="status-pill pill-{{ i.priority }}">{{ i.priority }}</span></td>
+        <td><span class="status-pill pill-{{ i.status }}">{{ i.status }}</span>{% if i.resolution_notes %}<div style="opacity:.7;font-size:.85em">{{ i.resolution_notes|truncatechars:100 }}</div>{% endif %}</td>
+        <td>{{ i.reported_by|default:"—" }}</td>
+        <td>{% if i.created_at %}{{ i.created_at|timesince }} ago{% else %}—{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7"><p class="empty">No issues reported.</p></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if tab != 'pcs' and page.paginator.num_pages > 1 %}
+<div style="display:flex;gap:8px;align-items:center;margin-top:12px">
+  {% if page.has_previous %}<a class="action-btn small" href="?{{ keep_query }}&page={{ page.previous_page_number }}">Newer</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="action-btn small" href="?{{ keep_query }}&page={{ page.next_page_number }}">Older</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

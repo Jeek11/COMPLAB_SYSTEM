@@ -1,0 +1,21 @@
+{% comment %}
+  Prefetch (never prerender) a page of this site when the pointer rests on its
+  link (eagerness "moderate", Chrome/Edge 121+; other browsers ignore it).
+  Only plain same-site page links: anything that acts, logs out or returns a
+  file is excluded by its href (path or query, case-insensitive), as are
+  links that open elsewhere or in a modal. Every GET page in the app is
+  read-only; actions are POST-only.
+{% endcomment %}
+<script type="speculationrules">
+{
+  "prefetch": [{
+    "source": "document",
+    "eagerness": "moderate",
+    "where": {"and": [
+      {"href_matches": "/*"},
+      {"not": {"selector_matches": ".js-modal-link, [rel~='nofollow'], [download], [target='_blank']"}},
+      {"not": {"selector_matches": "[href*='logout' i], [href*='delete' i], [href*='export' i], [href*='download' i], [href*='pdf' i], [href*='excel' i], [href*='xlsx' i], [href*='csv' i], [href*='template' i], [href*='toggle' i], [href*='mark' i], [href*='open_notification' i], [href*='/open/' i], [href*='/read' i], [href*='/pin/' i], [href*='approve' i], [href*='decline' i], [href*='reject' i], [href*='resolve' i], [href*='archive' i], [href*='restore' i], [href*='unlock' i], [href*='shutdown' i], [href*='restart' i], [href*='lock' i], [href*='force' i], [href*='bulk' i], [href*='refresh' i], [href*='format=' i], [href*='/static/' i], [href*='/media/' i]"}}
+    ]}
+  }]
+}
+</script>

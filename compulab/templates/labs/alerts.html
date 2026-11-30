@@ -1,0 +1,107 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Notifications & Alerts{% endblock %}
+
+{% block content %}
+{% include "notifications/_item_assets.html" %}
+
+<div class="page-header">
+  <div>
+    <h1>Notifications &amp; alerts</h1>
+    <div class="sub">System alerts and announcements</div>
+  </div>
+  <div style="display:flex; gap:8px">
+    {% if request.user.role == 'admin' %}
+      <a href="{% url 'notification_settings' %}" class="action-btn js-modal-link"><svg class="btn-icon"><use href="#icon-bell"/></svg> Alert settings</a>
+    {% endif %}
+    <a href="{% url 'notification_compose' %}" class="action-btn primary js-modal-link"><svg class="btn-icon"><use href="#icon-plus"/></svg>Create notification</a>
+  </div>
+</div>
+
+<div class="notif-stats">
+  <div class="card notif-stat">
+    <div class="notif-stat-icon" style="background:var(--blue); color:#fff;">
+      <svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+    </div>
+    <div>
+      <div class="notif-stat-label">Unread</div>
+      <div class="notif-stat-val">{{ stats.unread }}</div>
+      <div class="notif-stat-sub">New notifications</div>
+    </div>
+  </div>
+  <div class="card notif-stat">
+    <div class="notif-stat-icon" style="background:var(--red); color:#fff;">
+      <svg viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    </div>
+    <div>
+      <div class="notif-stat-label">Critical</div>
+      <div class="notif-stat-val">{{ stats.critical }}</div>
+      <div class="notif-stat-sub">Requires attention</div>
+    </div>
+  </div>
+  <div class="card notif-stat">
+    <div class="notif-stat-icon" style="background:var(--purple); color:#fff;">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg>
+    </div>
+    <div>
+      <div class="notif-stat-label">Today</div>
+      <div class="notif-stat-val">{{ stats.today }}</div>
+      <div class="notif-stat-sub">Today's notifications</div>
+    </div>
+  </div>
+  <div class="card notif-stat">
+    <div class="notif-stat-icon" style="background:var(--green); color:#0a0e12;">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-5"/></svg>
+    </div>
+    <div>
+      <div class="notif-stat-label">Total</div>
+      <div class="notif-stat-val">{{ stats.total }}</div>
+      <div class="notif-stat-sub">All notifications</div>
+    </div>
+  </div>
+</div>
+
+<div class="notif-toolbar">
+  <form method="get" style="display:contents;">
+    <select name="category" class="notif-select" onchange="this.form.submit()">
+      {% for value, label in category_choices %}
+        <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <div class="notif-search">
+      <button type="submit" style="all:unset; position:absolute; left:11px; top:50%; transform:translateY(-50%); cursor:pointer; display:flex;" aria-label="Search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+      <input type="text" name="q" value="{{ q }}" placeholder="Search notification...">
+    </div>
+    <select name="sort" class="notif-select" onchange="this.form.submit()">
+      <option value="latest" {% if sort == 'latest' %}selected{% endif %}>Sort: Latest</option>
+      <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Sort: Oldest</option>
+    </select>
+  </form>
+  <form method="post" action="{% url 'mark_all_read' %}" style="margin:0;"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Mark all as read?', text: 'All of your notifications will be marked as read.', icon: 'question', confirmButtonText: 'Yes, mark all read', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    <button type="submit" class="action-btn"><svg class="btn-icon"><use href="#icon-check"/></svg> Mark all as read</button>
+  </form>
+</div>
+
+<div class="js-bulk-delete" data-item-label="notification">
+<form method="post" action="{% url 'notifications_bulk_delete' %}" class="js-bulk-delete-form">{% csrf_token %}</form>
+{% include "partials/bulk_delete_toolbar.html" %}
+<div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; color:var(--text-dim);">
+  <input type="checkbox" class="js-select-all"> Select all
+</div>
+<div class="card">
+  {% for notif in alerts %}
+    {% include "notifications/_item.html" with notif=notif %}
+  {% empty %}
+    <div class="notif-empty">
+      <svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+      <div class="notif-empty-title">No notifications here</div>
+      <div class="notif-empty-sub">You're all caught up — nothing matches this view.</div>
+    </div>
+  {% endfor %}
+</div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,211 @@
+{% extends base_template|default:"base.html" %}
+{% load pc_lifecycle %}
+{% block title %}Maintenance Logs{% endblock %}
+
+{% block content %}
+<style>
+  .ml-filter{ display:grid; grid-template-columns:1.6fr 1fr 1fr 1fr auto auto; gap:12px; align-items:end; }
+  .ml-filter--no-lab{ grid-template-columns:1.6fr 1fr 1fr auto auto; }
+  .ml-filter > *{ min-width:0; }
+  @media (max-width:1100px){ .ml-filter, .ml-filter--no-lab{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:640px){ .ml-filter, .ml-filter--no-lab{ grid-template-columns:1fr; } }
+  .ml-table td{ vertical-align:top; }
+  .ml-sub{ font-size:11.5px; color:var(--text-faint); }
+  .ml-actions{ display:flex; gap:6px; flex-wrap:wrap; }
+  .ml-export-row{ display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:14px; border-top:1px solid var(--border, #e1e5ea); }
+  .ml-selection-note{ margin-right:auto; color:var(--text-faint); font-size:12px; }
+  .ml-selection-checkbox{ width:16px; height:16px; cursor:pointer; accent-color:var(--primary, #4263eb); vertical-align:middle; }
+  .ml-equipment-head{ display:flex; align-items:center; gap:8px; }
+  .ml-equipment-cell{ display:flex; align-items:flex-start; gap:9px; }
+  .ml-equipment-cell > div{ min-width:0; }
+  .ml-export-row .action-btn{ white-space:nowrap; }
+  .ml-bulk-delete{ display:none; }
+  .ml-bulk-delete.is-visible{ display:inline-flex; }
+  @media (max-width:640px){ .ml-table{ display:block; overflow-x:auto; } }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Maintenance logs</h1>
+    <div class="sub">{{ pending_count }} open (scheduled or in progress)</div>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="{% url 'repair_history' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-wrench"/></svg> Repair history</a>
+    {% if can_schedule %}
+      <a href="{% url 'maintenance_schedule' %}" class="action-btn primary js-modal-link"><svg class="btn-icon"><use href="#icon-plus"/></svg> Schedule maintenance</a>
+    {% endif %}
+  </div>
+</div>
+{% include "labs/partials/inventory_toolbar.html" with active="maintenance" %}
+
+<div class="card" style="margin-bottom:16px;">
+  <form method="get" class="ml-filter{% if lab_locked %} ml-filter--no-lab{% endif %}" aria-label="Filter maintenance">
+    <div>
+      <label class="form-label" for="mlQ">Search</label>
+      <input type="search" name="q" id="mlQ" class="form-control" value="{{ f.q }}" placeholder="Equipment, tag, problem…">
+    </div>
+    {% if not lab_locked %}
+    <div>
+      <label class="form-label" for="mlLab">Laboratory</label>
+      <select name="lab" id="mlLab" class="form-control">
+        <option value="">All labs</option>
+        {% for lab in all_labs %}<option value="{{ lab.pk }}" {% if f.lab == lab.pk|stringformat:"s" %}selected{% endif %}>{{ lab.name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div>
+      <label class="form-label" for="mlState">Status</label>
+      <select name="state" id="mlState" class="form-control">
+        <option value="">All</option>
+        {% for v, l in states %}<option value="{{ v }}" {% if f.state == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="mlOutcome">Outcome</label>
+      <select name="outcome" id="mlOutcome" class="form-control">
+        <option value="">All</option>
+        {% for v, l in outcomes %}<option value="{{ v }}" {% if f.outcome == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="mlDue">Due</label>
+      <select name="due" id="mlDue" class="form-control">
+        <option value="">Any date</option>
+        {% for v, l in dues %}<option value="{{ v }}" {% if f.due == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if per_page != page_sizes.0 %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
+    <div><a href="{% url 'maintenance_logs' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Clear filters</a></div>
+    <div><button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-filter"/></svg> Apply filters</button></div>
+  </form>
+  <div class="ml-export-row" aria-label="Maintenance export actions">
+    <span class="ml-selection-note" id="mlSelectionCount" aria-live="polite">Select rows to remove from this list, including completed maintenance. Excel/PDF exports are separate.</span>
+    {% if request.user.role == 'admin' %}
+    <form id="mlBulkDeleteForm" method="post" action="{% url 'maintenance_logs_bulk_remove' %}"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete selected maintenance?', text: 'Remove selected maintenance records from this list, including Fixed, Completed, and In Progress? Original records, equipment, issues, and repair history remain in the database. Active maintenance is NOT completed by this action.', icon: 'warning', confirmButtonText: 'Yes, delete selected'}); return false;">
+      {% csrf_token %}
+      <input type="hidden" name="q" value="{{ f.q }}"><input type="hidden" name="state" value="{{ f.state }}">
+      <input type="hidden" name="outcome" value="{{ f.outcome }}"><input type="hidden" name="lab" value="{{ f.lab }}">
+      <input type="hidden" name="per_page" value="{{ per_page }}">
+      <span id="mlBulkSelectedInputs"></span>
+      <button type="submit" id="mlDeleteSelected" class="action-btn danger ml-bulk-delete" disabled>
+        <svg class="btn-icon"><use href="#icon-trash"/></svg> Delete selected (<span id="mlDeleteCount">0</span>)
+      </button>
+    </form>
+    {% endif %}
+    <a href="{% url 'maintenance_logs_export' %}?format=excel{% if qs_no_page %}&amp;{{ qs_no_page }}{% endif %}" class="action-btn js-ml-export" aria-label="Export maintenance logs to Excel"><svg class="btn-icon"><use href="#icon-download"/></svg> Export Excel</a>
+    <a href="{% url 'maintenance_logs_export' %}?format=pdf{% if qs_no_page %}&amp;{{ qs_no_page }}{% endif %}" class="action-btn js-ml-export" aria-label="Export maintenance logs to PDF"><svg class="btn-icon"><use href="#icon-download"/></svg> Export PDF</a>
+  </div>
+</div>
+
+<div class="card" id="maintenance-results">
+  {% if logs %}
+  <table class="table ml-table">
+    <thead>
+      <tr><th><label class="ml-equipment-head"><input type="checkbox" id="mlSelectAll" class="ml-selection-checkbox" aria-label="Select all maintenance logs on this page"> Equipment</label></th><th>Problem</th><th>Technician</th><th>Planned / started</th><th>Status</th><th>Outcome</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+        <tr>
+          <td>
+            <div class="ml-equipment-cell">
+              <input type="checkbox" class="ml-selection-checkbox js-ml-row-select" value="{{ log.pk }}" aria-label="Select maintenance log {{ log.pk }}">
+              <div>
+            {% if log.equipment %}
+            <a href="{% url 'inventory_detail' log.equipment.pk %}" class="js-modal-link">{{ log.equipment.name }}</a>
+            <div class="ml-sub">{% if log.equipment.asset_tag %}{{ log.equipment.asset_tag }} · {% endif %}{{ log.equipment.lab.name }}{% if log.equipment.assigned_pc %} · {{ log.equipment.assigned_pc.pc_id }}{% elif log.pc %} · {{ log.pc.pc_id }}{{ log.pc|pc_badge }}{% endif %}</div>
+            {% else %}
+            <span>{{ log.pc.pc_id|default:"—" }}</span>
+            <div class="ml-sub">{{ log.pc.lab.name }} · No equipment linked</div>
+            {% endif %}
+              </div>
+            </div>
+          </td>
+          <td style="white-space:normal; max-width:260px;">{{ log.problem|default:log.notes|default:"—"|truncatechars:90 }}{% if log.issue %}<div class="ml-sub">Report: {{ log.issue.title|truncatechars:40 }}</div>{% endif %}</td>
+          <td>{{ log.assigned_technician.display_name|default:"—" }}</td>
+          <td>{{ log.maintenance_date|date:"M j, Y" }}{% if log.started_on %}<div class="ml-sub">started {{ log.started_on|date:"M j, Y" }}</div>{% endif %}</td>
+          <td><span class="status-pill {% if log.state == 'completed' %}pill-resolved{% elif log.state == 'in_progress' %}pill-in_progress{% else %}pill-pending{% endif %}">{{ log.state_label }}</span>{% if log.completed_at %}<div class="ml-sub">{{ log.completed_at|date:"M j, Y" }}</div>{% endif %}</td>
+          <td>{% if log.outcome %}{{ log.get_outcome_display }}{% elif log.completed %}<span class="ml-sub">not recorded</span>{% else %}—{% endif %}</td>
+          <td>
+            <div class="ml-actions">
+              {% if request.user.role == 'admin' and log.state == 'scheduled' %}
+                <form method="post" action="{% url 'maintenance_log_delete' log.pk %}" style="display:inline"
+                      onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete scheduled maintenance?', text: 'This removes the schedule permanently. Equipment and reported issues will NOT be deleted.', icon: 'warning', confirmButtonText: 'Yes, delete'}); return false;">
+                  {% csrf_token %}
+                  <input type="hidden" name="q" value="{{ f.q }}"><input type="hidden" name="state" value="{{ f.state }}">
+                  <input type="hidden" name="outcome" value="{{ f.outcome }}"><input type="hidden" name="lab" value="{{ f.lab }}">
+                  <input type="hidden" name="per_page" value="{{ per_page }}">
+                  <button type="submit" class="action-btn small danger" aria-label="Delete scheduled maintenance {{ log.pk }}"><svg class="btn-icon"><use href="#icon-trash"/></svg> Delete</button>
+                </form>
+              {% endif %}
+              {% if log.state == 'scheduled' and log.equipment_id in busy_equipment_ids %}
+                <button type="button" class="action-btn small" disabled aria-disabled="true"
+                        title="This equipment already has maintenance in progress. Complete it first."><svg class="btn-icon"><use href="#icon-wrench"/></svg> Start</button>
+              {% elif log.state == 'scheduled' %}
+                <form method="post" action="{% url 'maintenance_start' log.pk %}" style="display:inline"
+                      onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Start this maintenance?', text: 'The item goes Under maintenance now.', icon: 'question', confirmButtonText: 'Yes, start', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+                  {% csrf_token %}
+                  <button type="submit" class="action-btn small"><svg class="btn-icon"><use href="#icon-wrench"/></svg> Start</button>
+                </form>
+              {% endif %}
+              {% if not log.completed %}
+                <a href="{% url 'maintenance_complete' log.pk %}" class="action-btn small primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Record completion</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "labs/partials/list_pagination.html" with noun="record" anchor="maintenance-results" %}
+  {% elif filters_active %}
+    <p class="empty">No maintenance matches these filters. <a href="{% url 'maintenance_logs' %}">Clear filters</a></p>
+  {% else %}
+    <p class="empty">No maintenance recorded yet.{% if can_schedule %} Use “Schedule maintenance”, or start it from a report in Reported Issues.{% endif %}</p>
+  {% endif %}
+</div>
+<script>
+(function () {
+  const rows = Array.from(document.querySelectorAll('.js-ml-row-select'));
+  const all = document.getElementById('mlSelectAll');
+  const count = document.getElementById('mlSelectionCount');
+  const bulkButton = document.getElementById('mlDeleteSelected');
+  const bulkCount = document.getElementById('mlDeleteCount');
+  const bulkInputs = document.getElementById('mlBulkSelectedInputs');
+  if (!count) return;
+  function selectedIds() { return rows.filter(row => row.checked).map(row => row.value); }
+  function update() {
+    const n = selectedIds().length;
+    if (all) {
+      all.checked = rows.length > 0 && n === rows.length;
+      all.indeterminate = n > 0 && n < rows.length;
+    }
+    count.textContent = n
+      ? `${n} selected on this page. Delete selected removes records from this list, including completed maintenance; history is preserved.`
+      : 'Select rows to remove them from the list; exports use your current filters.';
+    if (bulkButton) {
+      bulkButton.disabled = n === 0;
+      bulkButton.classList.toggle('is-visible', n > 0);
+      if (bulkCount) bulkCount.textContent = String(n);
+      // Rebuild from checked rows, never from a free-form text field.
+      if (bulkInputs) {
+        bulkInputs.replaceChildren();
+        selectedIds().forEach(id => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'selected';
+          input.value = id;
+          bulkInputs.appendChild(input);
+        });
+      }
+    }
+  }
+  if (all) all.addEventListener('change', function () {
+    rows.forEach(row => { row.checked = all.checked; });
+    update();
+  });
+  rows.forEach(row => row.addEventListener('change', update));
+  update();
+})();
+</script>
+{% endblock %}

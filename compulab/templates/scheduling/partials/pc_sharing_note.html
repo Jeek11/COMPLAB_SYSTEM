@@ -1,0 +1,30 @@
+{% load pc_lifecycle %}{% reservable_pc_counts as pc_counts %}
+{# Info only (scheduling.utils.sharing_note): a reservation is never limited by PCs; students share PCs. #}
+{{ pc_counts|json_script:"pcSharingCounts" }}
+<div class="pc-sharing-note" id="pcSharingNote" role="status" hidden></div>
+<style>.pc-sharing-note{margin-top:6px; padding:7px 10px; border-radius:7px; font-size:12px; line-height:1.45;
+  background:color-mix(in srgb, var(--blue, #2563eb) 9%, transparent); color:var(--text);
+  border:1px solid color-mix(in srgb, var(--blue, #2563eb) 30%, transparent);}</style>
+<script>
+(function () {
+  var counts = JSON.parse(document.getElementById('pcSharingCounts').textContent || '{}');
+  var lab = document.getElementById('{{ lab_id }}');
+  var students = document.getElementById('{{ count_id }}');
+  var note = document.getElementById('pcSharingNote');
+  if (!lab || !students || !note) return;
+  function update() {
+    var pcs = counts[lab.value];
+    var n = parseInt(students.value, 10);
+    if (pcs === undefined || !n || n <= pcs) { note.hidden = true; return; }
+    note.textContent = n + ' student' + (n === 1 ? '' : 's') + ', ' + pcs + ' PC' + (pcs === 1 ? '' : 's') +
+      ': some students will need to share PCs.';
+    note.hidden = false;
+  }
+  var form = students.form || document;
+  form.addEventListener('input', update);
+  form.addEventListener('change', update);
+  // a roster pick fills the count from script (no input event): re-check while the form is open
+  var timer = setInterval(function () { if (!document.body.contains(note)) { clearInterval(timer); return; } update(); }, 800);
+  update();
+})();
+</script>

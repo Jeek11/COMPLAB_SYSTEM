@@ -1,0 +1,35 @@
+/* Instructor Attendance only: subject cards and responsive log tables. */
+
+  /* One full-width subject per row; no cramped 220px tiles. */
+  .class-roster-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .class-roster-grid > * { min-width: 0; }
+  .class-roster-card { width: 100%; max-width: 100%; }
+  .class-roster-card:hover { border-color: var(--topbar-accent); }
+  .class-roster-card { display: block; text-decoration: none; color: inherit; cursor: pointer; }
+  .class-roster-card-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .attendance-log-group-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .attendance-log-group-counts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 640px) {
+    .attendance-log-group .table thead { display: none; }
+    .attendance-log-group .table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+    .attendance-log-group .table tr:last-child { border-bottom: none; }
+    .attendance-log-group .table td { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; border-bottom: none; text-align: right; }
+    .attendance-log-group .table td::before { content: attr(data-label); color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; text-align: left; }
+  }
+
+/* Walk-in / non-roster access is displayed inside each dated session. */
+.attendance-log-explanation { font-size: 12px; color: var(--text-dim); margin: 8px 0 12px; }
+.attendance-log-group .status-pill.pill-in_progress { white-space: nowrap; }
+
+/* Two distinct audit sections within each dated roster session. */
+.attendance-section-label { display:flex; align-items:baseline; gap:8px; margin-top:16px; font-size:13px; font-weight:700; color:var(--text); }
+.attendance-section-label span { font-size:11px; font-weight:400; color:var(--text-dim); }
+.attendance-others { margin-top:18px; border:1px solid var(--border); border-radius:10px; background:var(--surface-raised); padding:14px; min-width:0; }
+.attendance-others-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
+.attendance-others-header h3 { font-size:14px; font-weight:700; color:var(--text); }
+.attendance-others-header p { margin-top:3px; font-size:12px; line-height:1.5; color:var(--text-dim); }
+.attendance-other-total { border-radius:20px; background:var(--amber-dim); color:var(--amber); padding:4px 10px; font-size:11px; font-weight:700; white-space:nowrap; }
+.attendance-other-type { display:inline-block; padding:3px 8px; border-radius:6px; background:var(--amber-dim); color:var(--amber); font-size:11px; font-weight:600; white-space:nowrap; }
+.attendance-others-empty { padding:18px 8px !important; text-align:center; color:var(--text-dim) !important; }
+.attendance-unknown-time { font-size:12px; color:var(--text-faint); }
+@media (max-width:640px) { .attendance-others{padding:12px;} .attendance-section-label{flex-wrap:wrap;} }

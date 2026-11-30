@@ -1,0 +1,8 @@
+{# Action button + written-out fallback link. ONLY for verify-email and reset-password. Expects `url` and `label`. #}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;border-collapse:separate;">
+  <tr><td align="center" bgcolor="#1e4f91" style="background-color:#1e4f91;border-radius:7px;">
+    <a href="{{ url }}" target="_blank" style="display:inline-block;padding:12px 26px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:7px;">{{ label }}</a>
+  </td></tr>
+</table>
+<p style="font-size:12px;line-height:18px;color:#64748b;margin:0 0 4px;">If the button doesn't work, copy this link into your browser:</p>
+<p style="font-size:12px;line-height:18px;margin:0 0 18px;word-break:break-all;"><a href="{{ url }}" target="_blank" style="color:#1e4f91;text-decoration:underline;">{{ url }}</a></p>

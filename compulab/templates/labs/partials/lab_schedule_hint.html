@@ -1,0 +1,33 @@
+{% if lab_id and date_id %}
+<span class="helptext" id="{{ date_id }}-lab-hours" style="display:none;"></span>
+{{ schedules|json_script:data_id }}
+<script>
+(function () {
+  var labEl = document.getElementById('{{ lab_id|escapejs }}');
+  var dateEl = document.getElementById('{{ date_id|escapejs }}');
+  var hint = document.getElementById('{{ date_id|escapejs }}-lab-hours');
+  var dataEl = document.getElementById('{{ data_id|escapejs }}');
+  if (!labEl || !dateEl || !hint || !dataEl) return;
+  var schedules = JSON.parse(dataEl.textContent || '{}');
+  var closedMessage = '{{ closed_message|escapejs }}';
+  function update() {
+    var info = schedules[labEl.value];
+    if (!info) { hint.style.display = 'none'; hint.textContent = ''; return; }
+    var text = info.name + ' is open ' + info.label + '.';
+    var closed = false;
+    if (dateEl.value) {
+      var parts = dateEl.value.split('-');
+      var day = new Date(+parts[0], +parts[1] - 1, +parts[2]).getDay();
+      closed = info.js_days.indexOf(day) === -1;
+    }
+    hint.textContent = closed ? closedMessage + ' (' + text + ')' : text;
+    hint.style.color = closed ? 'var(--red, #d64545)' : '';
+    hint.style.display = '';
+  }
+  labEl.addEventListener('change', update);
+  dateEl.addEventListener('change', update);
+  dateEl.addEventListener('input', update);
+  update();
+})();
+</script>
+{% endif %}

@@ -1,0 +1,58 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+{% include "notifications/_item_assets.html" %}
+
+<div class="page-header">
+  <div>
+    <h1>Notifications</h1>
+    <div class="sub">{{ stats.total }} total</div>
+  </div>
+  <div style="display:flex; gap:8px">
+    <form method="post" action="{% url 'mark_all_read' %}"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Mark all as read?', text: 'All of your notifications will be marked as read.', icon: 'question', confirmButtonText: 'Yes, mark all read', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+      {% csrf_token %}
+      <button type="submit" class="action-btn"><svg class="btn-icon"><use href="#icon-check"/></svg> Mark all as read</button>
+    </form>
+  </div>
+</div>
+
+<form method="get" class="notif-toolbar">
+  <select name="category" class="notif-select" onchange="this.form.submit()">
+    {% for value, label in category_choices %}
+      <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <div class="notif-search">
+    <button type="submit" style="all:unset; position:absolute; left:11px; top:50%; transform:translateY(-50%); cursor:pointer; display:flex;" aria-label="Search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+    <input type="text" name="q" value="{{ q }}" placeholder="Search notification...">
+  </div>
+  <select name="sort" class="notif-select" onchange="this.form.submit()">
+    <option value="latest" {% if sort == 'latest' %}selected{% endif %}>Sort: Latest</option>
+    <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Sort: Oldest</option>
+  </select>
+</form>
+
+<div class="js-bulk-delete" data-item-label="notification">
+<form method="post" action="{% url 'notifications_bulk_delete' %}" class="js-bulk-delete-form">{% csrf_token %}</form>
+{% include "partials/bulk_delete_toolbar.html" %}
+<div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; color:var(--text-dim);">
+  <input type="checkbox" class="js-select-all"> Select all
+</div>
+<div class="card">
+  {% for notif in notifications %}
+    {% include "notifications/_item.html" %}
+  {% empty %}
+    <div class="notif-empty">
+      <svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+      <div class="notif-empty-title">No notifications yet</div>
+      <div class="notif-empty-sub">You'll see updates here as they come in.</div>
+    </div>
+  {% endfor %}
+</div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Manual Unlock (Guest){% endblock %}
+{% block content %}
+<style>
+  .cl-access-wrap { max-width: 640px; }
+  .cl-access-wrap .cl-access-heading {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin: 0 0 16px;
+  }
+  .cl-access-wrap .cl-access-heading h1 {
+    margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3;
+  }
+  .cl-access-wrap .cl-access-heading .action-btn {
+    flex-shrink: 0; padding: 7px 11px;
+  }
+  .cl-access-wrap .cl-access-card { padding: 20px; max-width: 100%; }
+  .cl-access-wrap .cl-access-card .form-group { margin-bottom: 16px; }
+  .cl-access-wrap .cl-access-card .form-control { width: 100%; }
+  .cl-access-wrap .cl-access-card .form-actions {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+    margin-top: 18px; padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .cl-access-wrap .cl-access-card .form-actions .action-btn { justify-content: center; }
+  .cl-access-wrap .cl-access-card .cl-access-lab-select { margin-bottom: 0; }
+  .cl-access-wrap .cl-access-card .cl-access-inner-form { margin-top: 18px; }
+  .cl-access-wrap .cl-access-empty { margin: 16px 0 0; font-size: 13px; color: var(--text-dim); }
+  /* In the modal: the header band holds the title (and an In-Charge's
+     locked lab) and its X is the only close control, so the page's own
+     heading row is not shown; no card frame or padding either. */
+  #appModalBody .cl-access-wrap { max-width: none; }
+  #appModalBody .cl-access-wrap .cl-access-card {
+    padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  /* In-Charge (no lab picker): the PC form / "no computers" note is the first
+     thing in the card, so it starts right under the header too */
+  #appModalBody .cl-access-wrap .cl-access-card > :first-child { margin-top: 0; }
+  @media (max-width: 640px) {
+    .cl-access-wrap .cl-access-heading h1 { font-size: 18px; }
+    .cl-access-wrap .cl-access-card { padding: 16px; }
+    .cl-access-wrap .cl-access-card .form-actions .action-btn { flex: 1; }
+  }
+</style>
+<section class="cl-access-wrap">
+{% if is_modal %}
+  {# modal: title + locked lab go in the header band; its X is the only close control #}
+  <div hidden data-modal-title="Manual Unlock (Guest)"{% if lab_locked and locked_lab %} data-modal-meta="{{ locked_lab.name }}"{% endif %}></div>
+{% endif %}
+<div class="cl-access-heading"{% if is_modal %} style="display:none"{% endif %}>
+  <div><h1>Manual Unlock (Guest)</h1>{% if lab_locked and locked_lab %}<div class="sub">{{ locked_lab.name }}</div>{% endif %}</div>
+  {% if not is_modal %}
+  <a href="{% url 'manage_requests' %}" class="action-btn"
+     aria-label="Close Manual Unlock (Guest)"><svg class="btn-icon"><use href="#icon-x"/></svg> Close</a>
+  {% endif %}
+</div>
+  <div class="card cl-access-card">
+{% if not lab_locked %}{# Lab In-Charge: their own lab is always used, so no lab picker #}
+<form method="get" class="cl-access-lab-select">
+  <div class="form-group" style="margin-bottom:0;">
+    <label class="form-label" for="lab">Laboratory</label>
+    <select name="lab" id="lab" class="form-control"
+            onchange="var url='{% url 'manual_unlock' %}?lab=' + encodeURIComponent(this.value); if (this.closest('#appModalBody') && typeof openAppModal === 'function') { openAppModal(url, this); } else { window.location.href = url; }">
+      <option value="">Select a laboratory…</option>
+      {% for lab in all_labs %}
+        <option value="{{ lab.pk }}" {% if selected_lab == lab.pk|stringformat:"s" %}selected{% endif %}>{{ lab.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</form>
+{% endif %}
+    {% if selected_lab %}
+      {% if available_pcs %}
+        <form method="post" class="cl-access-inner-form"
+              onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Unlock for guest?', text: 'This grants a walk-in guest with no account access to this computer right now. Make sure the Full Name and time limit below are correct; the computer auto-locks after the selected duration.', icon: 'warning', confirmButtonText: 'Yes, unlock for this guest', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--amber').trim()});">
+          {% csrf_token %}
+          <input type="hidden" name="lab" value="{{ selected_lab }}">
+
+          <div class="form-group">
+            <label class="form-label" for="pc">Available computer</label>
+            <select name="pc" id="pc" class="form-control" required>
+              <option value="">Select a computer…</option>
+              {% for pc in available_pcs %}
+                <option value="{{ pc.pk }}">{{ pc.pc_id }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="guest_name">Guest full name</label>
+            <input type="text" name="guest_name" id="guest_name" class="form-control" required
+                   maxlength="150" autocomplete="off" placeholder="Enter guest's full name">
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="duration_minutes">Access duration</label>
+            <select name="duration_minutes" id="duration_minutes" class="form-control" required>
+              {% for minutes, label in duration_choices %}
+                <option value="{{ minutes }}" {% if minutes == 60 %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-unlock"/></svg> Unlock for Guest</button>
+            <a href="{% url 'manage_requests' %}" class="action-btn"
+               onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }">Cancel</a>
+          </div>
+        </form>
+      {% else %}
+        <p class="cl-access-empty">No computers are available for manual unlock in this laboratory.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

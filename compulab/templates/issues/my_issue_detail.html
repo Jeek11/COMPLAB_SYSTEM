@@ -1,0 +1,144 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{{ issue.title }}{% endblock %}
+
+{% block content %}
+{# modal header band hints (hidden; read by appModalDecorate in base.html) #}
+<div hidden data-modal-kind="detail" data-modal-title="{{ issue.title }}" data-modal-meta="{{ issue.lab.name }}{% if issue.pc %} · {{ issue.pc.pc_id }}{% endif %}{% if issue.reported_by %} · {{ issue.reported_by.display_name }}{% endif %} · {{ issue.created_at|date:'M j, Y' }}" data-modal-status="{{ issue.get_status_display }}" data-modal-status-tone="{{ issue.status }}"></div>
+
+{% if is_assignee %}
+{# ---- Assigned to this instructor: same details as staff + Update / Mark as resolved (no Assign, no internal notes, no delete) ---- #}
+<div class="page-header">
+  <div>
+    <h1>{{ issue.title }}</h1>
+    <div class="sub">{{ issue.lab.name }}{% if issue.pc %} · {{ issue.pc.pc_id }}{% endif %}</div>
+  </div>
+  {% if issue.status != 'resolved' %}
+    <a href="{% url 'my_issue_update' issue.pk %}" class="action-btn js-modal-link"><svg class="btn-icon"><use href="#icon-edit"/></svg> Update issue</a>
+  {% endif %}
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <div class="section-title">Details</div>
+    <table class="table">
+      <tr><td>Reporter</td><td>{% if issue.reported_by %}{{ issue.reported_by.display_name }}{% else %}—{% endif %}</td></tr>
+      <tr><td>Equipment</td><td>{{ issue.pc.pc_id|default:"General / no specific PC" }}</td></tr>
+      <tr><td>Type</td><td>{{ issue.get_issue_type_display }}</td></tr>
+      <tr><td>Priority</td><td><span class="status-pill pill-{{ issue.priority }}">{{ issue.get_priority_display }}</span></td></tr>
+      <tr><td>Status</td><td><span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span></td></tr>
+      <tr><td>Assigned technician</td><td>You</td></tr>
+      <tr><td>Reported</td><td>{{ issue.created_at|date:"M d, Y H:i" }}</td></tr>
+      {% if issue.resolved_at %}
+        <tr><td>Resolved</td><td>{{ issue.resolved_at|date:"M d, Y H:i" }}</td></tr>
+      {% endif %}
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Description</div>
+    <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.description|default:"No description provided."|linebreaks }}</p>
+    {% if issue.status == 'resolved' %}
+      <div class="section-title" style="margin-top:16px">Resolution notes</div>
+      <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.resolution_notes|default:"—"|linebreaks }}</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if issue.status != 'resolved' %}
+<div class="card">
+  <div class="section-title">Mark as resolved</div>
+  <form method="post" action="{% url 'my_issue_resolve' issue.pk %}"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Mark as resolved?', text: 'This issue will be marked as resolved.', icon: 'question', confirmButtonText: 'Yes, mark resolved', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    <div class="form-group">
+      <label class="form-label" for="resolution_notes">Resolution notes</label>
+      <textarea name="resolution_notes" id="resolution_notes" class="form-control" rows="4" placeholder="What was done to resolve this?" required></textarea>
+    </div>
+      {% if issue.asset_id %}
+      <div class="form-group">
+        <label class="form-label" for="verified_equipment_condition">Equipment Condition After Resolution *</label>
+        <select name="verified_equipment_condition" id="verified_equipment_condition" class="form-control" required>
+          <option value="">Select verified condition</option>
+          <option value="good">Good</option>
+          <option value="fair">Fair</option>
+          <option value="damaged">Damaged — not ready for service</option>
+        </select>
+        <small class="helptext">Record the actual physical condition after checking the equipment. A damaged item cannot be confirmed working.</small>
+      </div>
+      <div class="form-group">
+        <span class="form-label">Equipment working properly? *</span>
+        <label style="display:block;margin-top:6px"><input type="radio" name="equipment_working" value="yes" required> Yes — verified working</label>
+        <label style="display:block;margin-top:6px"><input type="radio" name="equipment_working" value="no" required> No — needs further repair</label>
+        <small class="helptext">Selecting No keeps the issue open and does not return equipment or PC to normal.</small>
+      </div>
+      {% endif %}
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Mark as resolved</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% if not is_modal %}{# in a modal the header X closes it #}
+<div class="card" data-modal-footer>
+  <a href="{% url 'my_issues' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to my reports</a>
+</div>
+{% endif %}
+
+{% else %}
+{# ---- Only reported by this instructor: read-only, as before ---- #}
+<div class="page-header">
+  <div>
+    <h1>{{ issue.title }}</h1>
+    <div class="sub">{{ issue.lab.name }}{% if issue.pc %} · {{ issue.pc.pc_id }}{% endif %}</div>
+  </div>
+  <span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <div class="section-title">Details</div>
+    <table class="table">
+      <tr><td>Type</td><td>{{ issue.get_issue_type_display }}</td></tr>
+      <tr><td>Priority</td><td><span class="status-pill pill-{{ issue.priority }}">{{ issue.get_priority_display }}</span></td></tr>
+      <tr><td>Status</td><td><span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span></td></tr>
+      <tr><td>Assigned to</td><td>{{ issue.assigned_technician.display_name|default:"Not yet assigned" }}</td></tr>
+      <tr><td>Reported</td><td>{{ issue.created_at|date:"M d, Y H:i" }}</td></tr>
+      {% if issue.resolved_at %}
+        <tr><td>Resolved</td><td>{{ issue.resolved_at|date:"M d, Y H:i" }}</td></tr>
+      {% endif %}
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Your description</div>
+    <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.description|default:"No description provided."|linebreaks }}</p>
+    {% if issue.is_pending %}
+      <p class="helptext" style="display:block; margin-top:12px">Pending confirmation: the Admin or the Lab In-Charge will confirm or reject your report. You'll be notified.</p>
+    {% elif issue.status == 'rejected' %}
+      <div class="section-title" style="margin-top:16px">Why it was rejected</div>
+      <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.rejection_reason|default:"—"|linebreaks }}</p>
+    {% endif %}
+    {% if issue.reported_equipment_name and not issue.asset %}
+      <p class="helptext" style="display:block; margin-top:8px">Equipment you named: {{ issue.reported_equipment_name }}</p>
+    {% endif %}
+    {% if issue.status == 'resolved' %}
+      <div class="section-title" style="margin-top:16px">Resolution</div>
+      <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.resolution_notes|default:"—"|linebreaks }}</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" data-modal-footer>
+  {% if not is_modal %}<a href="{% url 'my_issues' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to my reports</a>{% endif %}
+  {% if is_reporter %}
+  <form method="post" action="{% url 'my_issue_delete' issue.pk %}" style="display:inline"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete this report?', text: 'It will be removed from your list. Admin and Lab In-Charge will still keep a record of it.', icon: 'warning', confirmButtonText: 'Yes, delete', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--red').trim()}); return false;">
+    {% csrf_token %}
+    <button type="submit" class="action-btn danger"><svg class="btn-icon"><use href="#icon-trash"/></svg> Delete report</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

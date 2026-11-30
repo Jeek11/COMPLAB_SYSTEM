@@ -1,0 +1,7 @@
+{% comment %}One labelled form field with its help text and inline errors. Use: include with field=form.x{% endcomment %}
+<div class="form-group{% if wide %} form-group--wide{% endif %}">
+  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true" style="color:var(--red)">*</span>{% endif %}</label>
+  {{ field }}
+  {% if field.help_text %}<span class="helptext" id="{{ field.id_for_label }}_help">{{ field.help_text }}</span>{% endif %}
+  {% if field.errors %}<div class="form-errors" role="alert">{{ field.errors|join:" " }}</div>{% endif %}
+</div>

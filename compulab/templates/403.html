@@ -1,0 +1,25 @@
+<!doctype html>
+{# Same wording as Django's built-in 403.html; adds only the app's page fade. Kept plain (no includes) so it always renders. #}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>403 Forbidden</title>
+  <style>
+    /* same short page fade as the rest of the app (no sidebar/topbar here) */
+    @view-transition { navigation: auto; }
+    ::view-transition-group(root) { animation-duration: 160ms; }
+    @media (prefers-reduced-motion: reduce) {
+      @view-transition { navigation: none; }
+      ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+    }
+    html { background: #f2f5f7; color-scheme: light; }
+    body { margin: 0; padding: 48px 24px; font-family: 'Inter', -apple-system, system-ui, sans-serif; color: #111827; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    p { margin: 0; color: #4b5563; }
+  </style>
+</head>
+<body>
+  <h1>403 Forbidden</h1>
+</body>
+</html>

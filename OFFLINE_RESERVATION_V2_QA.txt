@@ -1,0 +1,12 @@
+Review date: 2026-11-06
+Code under test: the uploaded SCLMS/compulab source plus Offline Fast Patch.
+QA: Django 5.0.14 from bundled .venv, disposable SQLite in-memory test DB.
+- Django system check: no issues.
+- Added scheduling.0022_offline_pc_allocation migration: applied successfully.
+- Reservation tests: 17/17 passed.
+- Python compileall for scheduling/labs/notifications/issues: passed.
+- Source contains a prior pre-existing migration drift in accounts,
+  issues.issue_type and notifications.notification_type.
+- Existing cloud_sync.tests suite not fully passing on this uploaded project
+  (not fixed in this patch). DO NOT claim Cloud Sync certified by this QA.
+- No live MariaDB/LAN/Agent benchmarks conducted.

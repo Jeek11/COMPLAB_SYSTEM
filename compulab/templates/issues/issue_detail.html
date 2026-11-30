@@ -1,0 +1,172 @@
+{% extends base_template|default:"base.html" %}
+{% load pc_lifecycle %}
+{% block title %}{{ issue.title }}{% endblock %}
+
+{% block content %}
+{# modal header band hints (hidden; read by appModalDecorate in base.html) #}
+<div hidden data-modal-kind="detail" data-modal-title="{{ issue.title }}" data-modal-meta="{{ issue.lab.name }}{% if issue.pc %} · {{ issue.pc.pc_id }}{% endif %}{% if issue.reported_by %} · {{ issue.reported_by.display_name }}{% endif %} · {{ issue.created_at|date:'M j, Y' }}" data-modal-status="{{ issue.get_status_display }}" data-modal-status-tone="{{ issue.status }}"></div>
+
+<div class="page-header">
+  <div>
+    <h1>{{ issue.title }}</h1>
+    <div class="sub">{{ issue.lab.name }} {% if issue.pc %}· {{ issue.pc.pc_id }}{{ issue.pc|pc_badge }}{% endif %}</div>
+  </div>
+  {% if issue.is_official %}<a href="{% url 'issue_update' issue.pk %}" class="action-btn js-modal-link"><svg class="btn-icon"><use href="#icon-edit"/></svg> Update issue</a>{% endif %}
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <div class="section-title">Details</div>
+    <table class="table">
+      <tr><td>Reporter</td><td>{{ issue.reported_by.get_full_name|default:"—" }}</td></tr>
+      <tr><td>Kind</td><td>{{ issue.get_issue_kind_display }}</td></tr>
+      {% if issue.reported_equipment_name and not issue.asset %}<tr><td>Equipment named</td><td>{{ issue.reported_equipment_name }}{% if issue.reported_equipment_category %} · {{ issue.reported_equipment_category_label }}{% endif %} <span class="mi-noinv" style="display:inline-block;padding:0 6px;border-radius:999px;font-size:10px;font-weight:600;background:rgba(242,169,59,.16);color:var(--amber,#b7791f)">Not in inventory</span></td></tr>{% endif %}
+      {% if issue.pc_usable_hint %}<tr><td>Reporter says PC usable?</td><td>{{ issue.get_pc_usable_hint_display }} <span class="helptext" style="display:inline">(hint only)</span></td></tr>{% endif %}
+      <tr><td>PC</td><td>{{ issue.pc.pc_id|default:"General / no specific PC" }}{% if issue.pc %} · {% if issue.blocks_pc_use %}<strong>blocks its use</strong>{% else %}does not block its use{% endif %}{% if issue.pc.condition %} · PC is {{ issue.pc.get_condition_display }}{% endif %}{% endif %}</td></tr>
+      <tr><td>Inventory item</td><td>{% if issue.asset %}<a href="{% url 'inventory_detail' issue.asset.pk %}" class="js-modal-link">{{ issue.asset }}</a>{% else %}<span style="color:var(--text-faint)">Not linked</span>{% endif %}</td></tr>
+      <tr><td>Type</td><td>{{ issue.get_issue_type_display }}</td></tr>
+      <tr><td>Priority</td><td><span class="status-pill pill-{{ issue.priority }}">{{ issue.get_priority_display }}</span></td></tr>
+      <tr><td>Status</td><td><span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span></td></tr>
+      <tr><td>Assigned technician</td><td>{% if issue.assigned_technician %}{{ issue.assigned_technician.display_name }}{% else %}<span style="color:var(--text-faint)">Unassigned</span>{% endif %}</td></tr>
+      <tr><td>Reported</td><td>{{ issue.created_at|date:"M d, Y H:i" }}</td></tr>
+      {% if issue.resolved_at %}
+        <tr><td>Resolved</td><td>{{ issue.resolved_at|date:"M d, Y H:i" }}</td></tr>
+      {% endif %}
+      {% if issue.confirmed_at %}<tr><td>Confirmed</td><td>{{ issue.confirmed_at|date:"M d, Y H:i" }}{% if issue.confirmed_by %} by {{ issue.confirmed_by.display_name }}{% endif %}</td></tr>{% endif %}
+      {% if issue.status == 'rejected' %}<tr><td>Rejected</td><td>{{ issue.rejected_at|date:"M d, Y H:i" }}{% if issue.rejected_by %} by {{ issue.rejected_by.display_name }}{% endif %}<div style="margin-top:4px">Reason: {{ issue.rejection_reason }}</div></td></tr>{% endif %}
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Description</div>
+    <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.description|default:"No description provided."|linebreaks }}</p>
+    {% if issue.notes %}
+      <div class="section-title" style="margin-top:16px">Internal notes (staff only)</div>
+      <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.notes|linebreaks }}</p>
+    {% endif %}
+    {% if issue.status == 'resolved' %}
+      <div class="section-title" style="margin-top:16px">Resolution notes</div>
+      <p style="font-size:13px; line-height:1.6; color:#444">{{ issue.resolution_notes|default:"—"|linebreaks }}</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if issue.is_pending %}{% include "issues/partials/review_panel.html" %}{% endif %}
+
+{% if issue.is_active and issue.pc and can_review and issue.issue_kind == 'equipment' %}
+<div class="card" id="pcBlock">
+  <div class="section-title">PC use</div>
+  {% if issue.blocks_pc_use %}
+    <p style="font-size:13px; margin:0 0 8px"><strong>{{ issue.pc.pc_id }} is blocked from use</strong> by this issue: it can't be reserved or allocated and shows as Blocked on PC Power Status.</p>
+    <form method="post" action="{% url 'issue_block_toggle' issue.pk %}" style="display:inline"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Unblock {{ issue.pc.pc_id|escapejs }}?', text: 'It becomes usable again unless something else still blocks it.', icon: 'question', confirmButtonText: 'Yes, unblock'}); return false;">
+      {% csrf_token %}<input type="hidden" name="action" value="unblock">
+      <button type="submit" class="action-btn"><svg class="btn-icon"><use href="#icon-check"/></svg> Unblock this PC</button>
+    </form>
+  {% else %}
+    <p style="font-size:13px; margin:0 0 8px">{{ issue.pc.pc_id }} can still be used. Block it if nobody should use it until this is fixed.</p>
+    <form method="post" action="{% url 'issue_block_toggle' issue.pk %}" style="display:inline"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Block {{ issue.pc.pc_id|escapejs }}?', text: 'It will be excluded from reservations and allocation until unblocked or this issue is resolved.', icon: 'warning', confirmButtonText: 'Yes, block'}); return false;">
+      {% csrf_token %}<input type="hidden" name="action" value="block">
+      <button type="submit" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Block this PC</button>
+    </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if issue.is_active %}
+<div class="two-col">
+  <div class="card">
+    <div class="section-title">Assign to technician</div>
+    <form method="post" action="{% url 'issue_assign' issue.pk %}"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Update assignment?', text: 'The technician assignment and status for this issue will be updated.', icon: 'question', confirmButtonText: 'Yes, update', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+      {% csrf_token %}
+      {% if assignee_ineligible %}
+        <p class="helptext" style="display:block; margin:0 0 10px; color:var(--amber);">Current assignee is no longer eligible. Reassign to the lab's In-Charge or an Instructor.</p>
+      {% endif %}
+      <div class="form-group">
+        <label class="form-label" for="assigned_technician">Technician</label>
+        <select name="assigned_technician" id="assigned_technician" class="form-control" required>
+          <option value="">Select technician</option>
+          {% for pk, label in assignee_choices %}
+            <option value="{{ pk }}" {% if issue.assigned_technician_id == pk %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-edit"/></svg> Update assignment</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Mark as resolved</div>
+    <form method="post" action="{% url 'issue_resolve' issue.pk %}"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Mark as resolved?', text: 'This issue will be marked as resolved.', icon: 'question', confirmButtonText: 'Yes, mark resolved', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="resolution_notes">Resolution notes</label>
+        <textarea name="resolution_notes" id="resolution_notes" class="form-control" rows="4" placeholder="What was done to resolve this?" required></textarea>
+      </div>
+      {% if issue.asset_id %}
+      <div class="form-group">
+        <label class="form-label" for="verified_equipment_condition">Equipment Condition After Resolution *</label>
+        <select name="verified_equipment_condition" id="verified_equipment_condition" class="form-control" required>
+          <option value="">Select verified condition</option>
+          <option value="good">Good</option>
+          <option value="fair">Fair</option>
+          <option value="damaged">Damaged — not ready for service</option>
+        </select>
+        <small class="helptext">Record the actual physical condition after checking the equipment. A damaged item cannot be confirmed working.</small>
+      </div>
+      <div class="form-group">
+        <span class="form-label">Equipment working properly? *</span>
+        <label style="display:block;margin-top:6px"><input type="radio" name="equipment_working" value="yes" required> Yes — verified working</label>
+        <label style="display:block;margin-top:6px"><input type="radio" name="equipment_working" value="no" required> No — needs further repair</label>
+        <small class="helptext">Selecting No keeps the issue open and does not return equipment or PC to normal.</small>
+      </div>
+      {% endif %}
+      <p class="helptext" style="display:block; margin:0 0 10px">Outcome: working again / no fault found → resolve here (notes only).
+        Needs repair or replacement → use <strong>Start maintenance</strong> below; completing it records the work.
+        Retired or missing → change the equipment's status in Inventory.{% if issue.blocks_pc_use and issue.pc %}
+        Resolving unblocks {{ issue.pc.pc_id }} unless something else still blocks it.{% endif %}</p>
+      <div class="form-actions">
+        <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Mark as resolved</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="section-title">
+    Inventory equipment
+    {% if can_start_maintenance %}<a href="{% url 'maintenance_schedule' %}?issue={{ issue.pk }}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-wrench"/></svg> Start maintenance</a>{% endif %}
+  </div>
+  {% if issue.asset %}
+    <p style="font-size:13px; margin:0 0 8px">{{ issue.asset }} · <span class="status-pill pill-{{ issue.asset.condition }}">{{ issue.asset.get_condition_display }}</span> <span class="status-pill pill-{{ issue.asset.status }}">{{ issue.asset.get_status_display }}</span></p>
+    {% for log in maintenance_logs %}
+      <div class="helptext" style="font-size:12px">Maintenance #{{ log.pk }} · {{ log.state_label }}{% if log.outcome %} · {{ log.get_outcome_display }}{% endif %}{% if log.assigned_technician %} · {{ log.assigned_technician.display_name }}{% endif %}</div>
+    {% empty %}
+      <p class="helptext" style="margin:0">No maintenance for this report yet. Resolving the report does not mark the equipment as repaired; record that in Maintenance Logs.</p>
+    {% endfor %}
+  {% else %}
+    {% if issue.is_pending %}
+    <p class="helptext" style="margin:0">Not linked to an inventory item yet. Choose or register the equipment in “Review this report” above before confirming.</p>
+    {% elif issue.status == 'rejected' %}
+    <p class="helptext" style="margin:0">This report was rejected; it is not linked to Inventory.</p>
+    {% else %}
+    <p class="helptext" style="margin:0">Not linked to an inventory item. Use “Update issue” to link the equipment this report is about, then start maintenance from here.</p>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="card" data-modal-footer style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+  {% if not is_modal %}<a href="{% url 'issues' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to issues</a>{% endif %}{# in a modal the header X closes it #}
+  {% if issue.archived_at %}
+    <span class="helptext" style="margin:0 auto 0 4px;">Archived {{ issue.archived_at|date:"M j, Y g:i A" }}{% if issue.archived_by %} by {{ issue.archived_by.display_name }}{% endif %}</span>
+  {% else %}<span style="margin-left:auto"></span>{% endif %}
+  {% include "issues/partials/issue_actions.html" %}
+</div>
+
+{% endblock %}

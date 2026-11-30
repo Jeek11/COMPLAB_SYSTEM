@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block email_title %}{{ title }} · CompuLab{% endblock %}</title>
+</head>
+{# One layout for every CompuLab email (Gmail/Outlook-safe: tables + inline styles). #}
+{# Order: header -> title band -> greeting -> message -> info card -> code -> button -> note -> footer. #}
+{# Content comes from notifications/email_content.py; templates override a block only when needed. #}
+<body style="margin:0;padding:0;background-color:#f2f5fa;font-family:Arial,Helvetica,sans-serif;color:#14253a;-webkit-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#f2f5fa;">
+    <tr><td align="center" style="padding:26px 12px;">
+      <!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+        <!-- Header: circular school seal directly beside the CompuLab name -->
+        <tr><td style="background-color:#102a52;padding:18px 24px;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+            <tr>
+              <td valign="middle" width="60" style="width:60px;min-width:60px;vertical-align:middle;">
+                <img src="cid:compulab-dtc-logo" alt="DTC" width="54" height="54" style="display:block;width:54px;height:54px;border-radius:50%;background-color:#ffffff;border:2px solid #ffffff;vertical-align:middle;outline:none;text-decoration:none;" />
+              </td>
+              <td valign="middle" style="vertical-align:middle;padding-left:12px;">
+                <div style="font-size:19px;line-height:24px;font-weight:700;color:#ffffff;">CompuLab</div>
+                <div style="font-size:11px;line-height:17px;color:#d4e1f5;">Danao Technological College</div>
+              </td>
+            </tr>
+          </table>
+        </td></tr>
+        <!-- Title band -->
+        <tr><td style="background-color:#1e4f91;padding:24px 26px 22px;">
+          <h1 style="font-size:22px;line-height:29px;font-weight:700;color:#ffffff;margin:0;">{% block heading %}{{ title }}{% endblock %}</h1>
+          {% block subtitle %}{% if subtitle %}<p style="font-size:13px;line-height:19px;color:#dce7f8;margin:6px 0 0;">{{ subtitle }}</p>{% endif %}{% endblock %}
+        </td></tr>
+        <!-- Body -->
+        <tr><td style="padding:26px 26px 24px;font-size:14px;line-height:22px;color:#334155;">
+          {% block content %}
+            {% firstof greeting_name user.first_name as greeting %}
+            <p style="font-size:14px;line-height:22px;font-weight:700;color:#14253a;margin:0 0 10px;">Hello{% if greeting %} {{ greeting }}{% endif %},</p>
+            {% block message %}{% if message %}<p style="font-size:14px;line-height:22px;color:#334155;margin:0 0 20px;">{{ message|linebreaksbr }}</p>{% endif %}{% endblock %}
+            {% block card %}{% if card %}{% include "emails/partials/_info_card.html" %}{% endif %}{% endblock %}
+            {% block code %}{% if code %}{% include "emails/partials/_code_box.html" %}{% endif %}{% endblock %}
+            {% block button %}{% if button %}{% include "emails/partials/_button.html" with url=button.url label=button.label %}{% endif %}{% endblock %}
+            {% block note %}{% if note %}{% include "emails/partials/_note.html" with text=note %}{% endif %}{% endblock %}
+          {% endblock %}
+        </td></tr>
+        <!-- Footer -->
+        <tr><td style="padding:18px 26px;border-top:1px solid #e8eef5;background-color:#f8fafc;">
+          <div style="font-size:12px;line-height:18px;font-weight:700;color:#1e3452;">CompuLab · Danao Technological College</div>
+          <div style="font-size:11px;line-height:17px;color:#64748b;margin-top:5px;">You're receiving this because you have a CompuLab account. This is an automated message, so please don't reply.</div>
+        </td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
+</body>
+</html>

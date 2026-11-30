@@ -1,0 +1,70 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Retire Equipment{% endblock %}
+
+{% block content %}
+<div hidden data-modal-kind="confirm"></div>
+
+<div class="page-header">
+  <div>
+    <h1>Retire equipment</h1>
+    <div class="sub">{{ item.name }}{% if item.asset_tag %} · {{ item.asset_tag }}{% endif %} · {{ item.lab.name }}</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:560px">
+  <dl class="rt-details" aria-label="Equipment to retire">
+    <div><dt>Equipment</dt><dd>{{ item.name }}</dd></div>
+    <div><dt>Asset tag</dt><dd>{{ item.asset_tag|default:"—" }}</dd></div>
+    <div><dt>Type</dt><dd>{{ item.type_label }}</dd></div>
+    <div><dt>Laboratory</dt><dd>{{ item.lab.name }}</dd></div>
+    <div><dt>Workstation affected</dt><dd>{% if pc %}{{ pc.pc_id }}{% else %}None (not assigned to a PC){% endif %}</dd></div>
+    <div><dt>Current status</dt><dd><span class="status-pill pill-{{ item.status }}">{{ item.get_status_display }}</span></dd></div>
+  </dl>
+
+  {% if can_retire %}
+    <p class="rt-warning" role="note">
+      {% if pc %}
+        {{ item.name }} will be taken off <strong>{{ pc.pc_id }}</strong> (recorded in its history) and kept as a read-only retired record.
+        {% if required %}{{ pc.pc_id }} will show <strong>Missing required {{ item.get_asset_type_display|lower }}</strong> and stay restricted until a serviceable replacement is assigned.{% endif %}
+      {% else %}
+        This item will be kept as a read-only retired record.
+      {% endif %}
+      Its power / connection status is not changed.
+    </p>
+    <form method="post" action="{% url 'inventory_status_update' item.pk %}"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Update status?', text: 'The status of {{ item.name|escapejs }}{% if item.asset_tag %} ({{ item.asset_tag|escapejs }}){% endif %} will be changed to Retired{% if pc %} and it will be removed from {{ pc.pc_id|escapejs }}{% endif %}.', icon: 'question', confirmButtonText: 'Yes, retire', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--red').trim()}); return false;">
+      {% csrf_token %}
+      <input type="hidden" name="status" value="retired">
+      <input type="hidden" name="next" value="detail">
+      <input type="hidden" name="expected_pc" value="{{ pc.pk|default:'' }}">
+      {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+      <div class="form-group">
+        <label class="form-label" for="retireReason">Reason (if retiring)</label>
+        <input type="text" name="reason" id="retireReason" class="form-control" maxlength="255" placeholder="e.g. Keys broken beyond repair">
+      </div>
+      <div class="form-actions">
+        <a href="{% if return_to %}{{ return_to }}{% else %}{% url 'inventory_detail' item.pk %}{% endif %}" class="action-btn"
+           onclick="if (this.closest('#appModalBody')) { event.preventDefault(); appModalBack('{{ return_to|escapejs }}'); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+        <button type="submit" class="action-btn danger"><svg class="btn-icon"><use href="#icon-trash"/></svg> Retire equipment</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="rt-info">{{ item.name }} is {{ item.get_status_display }}, so it can't be retired here.{% if item.status == 'missing' %} Record an inspection that finds it first.{% endif %}</p>
+    <div class="form-actions">
+      <a href="{% if return_to %}{{ return_to }}{% else %}{% url 'inventory_detail' item.pk %}{% endif %}" class="action-btn"
+         onclick="if (this.closest('#appModalBody')) { event.preventDefault(); appModalBack('{{ return_to|escapejs }}'); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Back</a>
+    </div>
+  {% endif %}
+</div>
+
+<style>
+.rt-details{ margin:0 0 14px; display:flex; flex-direction:column; gap:7px; font-size:13px; }
+.rt-details > div{ display:grid; grid-template-columns:140px minmax(0,1fr); gap:10px; }
+.rt-details dt{ color:var(--text-dim); font-weight:500; }
+.rt-details dd{ margin:0; color:var(--text); font-weight:600; overflow-wrap:anywhere; }
+.rt-warning{ font-size:13px; line-height:1.6; margin:0 0 14px; padding:10px 12px; border-radius:8px;
+  background:var(--red-dim); border:1px solid color-mix(in srgb, var(--red) 35%, transparent); }
+.rt-info{ font-size:13px; line-height:1.6; margin:0 0 14px; }
+@media (max-width:480px){ .rt-details > div{ grid-template-columns:1fr; gap:2px; } }
+</style>
+{% endblock %}

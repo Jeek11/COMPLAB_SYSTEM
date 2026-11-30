@@ -1,0 +1,22 @@
+{% comment %}
+THE modal header ("colored band") used by every modal, so they can't drift:
+icon tile · title · meta line · status pill · close X.
+
+- App modal (base.html): included once with ids; openAppModal() fills it
+  from the loaded content (see appModalDecorate in base.html).
+- Page-specific modals (calendar / instructor schedule / PC activity): included
+  with their own ids so their existing scripts keep filling title/meta by id.
+
+Parameters (all optional): icon (sprite id, default icon-file), icon_id,
+title, title_id, title_tag (h2), meta, meta_id, status, status_id,
+close_attrs (raw attributes for the X, e.g. onclick="closeCalModal()").
+{% endcomment %}
+<header class="app-modal-head">
+  <span class="app-modal-head-icon" aria-hidden="true"><svg><use {% if icon_id %}id="{{ icon_id }}" {% endif %}href="#{{ icon|default:'icon-file' }}"/></svg></span>
+  <div class="app-modal-head-text">
+    <h2 class="app-modal-head-title"{% if title_id %} id="{{ title_id }}"{% endif %}>{{ title|default:'' }}</h2>
+    <div class="app-modal-head-meta"{% if meta_id %} id="{{ meta_id }}"{% endif %}>{{ meta|default:'' }}</div>
+  </div>
+  <span class="app-modal-head-status"{% if status_id %} id="{{ status_id }}"{% endif %}{% if not status %} hidden{% endif %}>{{ status|default:'' }}</span>
+  <button type="button" class="app-modal-head-close" aria-label="Close" {{ close_attrs|default:''|safe }}><svg aria-hidden="true"><use href="#icon-x"/></svg></button>
+</header>

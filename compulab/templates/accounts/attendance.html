@@ -1,0 +1,103 @@
+{% extends base_template|default:"base.html" %}
+{% load static %}
+{% block title %}Attendance{% endblock %}
+{% block content %}
+<div class="page-header att-header">
+  <div class="att-title">
+    <h1>Attendance</h1>
+    <div class="sub">Your teaching sessions</div>
+  </div>
+  {% if selected_roster_key %}
+    {# Same row as the title, on the right (title block unchanged, so the heading sits exactly where it does on the list page). #}
+    {# Real list URL (not history.back(): Generate summary / Clear filter reload this page). #}
+    <a href="{% url 'attendance' %}#class-{{ selected_roster_key }}" class="action-btn att-back"
+       aria-label="Back to attendance logs (all your classes)" title="Back to attendance logs">
+      <svg class="btn-icon" aria-hidden="true"><use href="#icon-arrow-left"/></svg>
+      <span class="att-back-full">Back to attendance logs</span><span class="att-back-short" aria-hidden="true">Back</span>
+    </a>
+  {% endif %}
+</div>
+
+{% if not selected_roster_key %}
+  {% include "accounts/attendance/partials/class_cards.html" %}
+{% else %}
+  {% include "accounts/attendance/partials/history.html" %}
+{% endif %}
+
+<style>
+  @import url("{% static 'css/attendance-pagination.css' %}");
+  /* Back to the class cards (class page only): small outline button, same
+     border / radius / weight family as "Clear filter", on the right of the
+     shared .page-header row (title left, button right, vertically centred). */
+  .att-back { display:inline-flex; align-items:center; gap:6px; margin:0; min-height:34px; flex:none;
+    padding:0 12px; border:1px solid var(--border,#e2e6eb); border-radius:10px; background:var(--surface,#fff);
+    color:var(--text-dim,#687385); font-size:12.5px; font-weight:600; text-decoration:none; white-space:nowrap; }
+  .att-back:hover { background:var(--surface-raised,#f6f9fb); color:var(--text,#172033); border-color:#a7b0c4; text-decoration:none; }
+  .att-back:focus-visible { outline:3px solid rgba(75,92,255,.4); outline-offset:3px; }
+  .att-back .btn-icon { width:14px; height:14px; }
+  .att-back-short { display:none; }
+  .att-header > .att-title { min-width:0; }
+  /* base.html stacks every .page-header at <=768px (column, full-width
+     buttons). Here the button stays on the right of the title; if the row
+     ever gets too tight it wraps below the subtitle, aligned left. */
+  @media (max-width:768px) {
+    .page-header.att-header { flex-direction:row !important; flex-wrap:wrap; align-items:center !important;
+      justify-content:space-between !important; }
+    .page-header.att-header > .att-title { flex:1 1 auto; width:auto; }
+    .page-header.att-header > a.att-back { display:inline-flex !important; width:auto !important; flex:none; }
+  }
+  @media (max-width:640px) {
+    .att-back-full { display:none; }
+    .att-back-short { display:inline; }
+  }
+  /* The card you came back from: scrolled into view (clear of the top bar) and outlined. */
+  .acls-card { scroll-margin-top:90px; }
+  .acls-card:target { outline:2px solid var(--topbar-accent,#3b5bfd); outline-offset:3px; }
+  /* Original full-width subject list. Scoped to attendance styles only. */
+  .atl-class-list { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+  .atl-class-link { display:flex; align-items:center; gap:16px; min-height:82px;
+    border:1px solid var(--border-soft,#dfe5ec); border-radius:15px; padding:14px 18px;
+    color:inherit; text-decoration:none; background:var(--card-bg,#fff); transition:border-color .15s, box-shadow .15s; }
+  .atl-class-link:hover, .atl-class-link:focus-visible { border-color:#64a7a7;
+    box-shadow:0 3px 12px rgba(0,0,0,.06); text-decoration:none; }
+  .atl-class-icon {display:flex; align-items:center; justify-content:center; flex:none;
+    width:48px; height:48px; border-radius:12px; background:#e2f0ee; color:#007b78;}
+  .atl-class-icon svg { width:23px; height:23px; }
+  .atl-class-body { flex:1; min-width:0; }
+  .atl-class-line, .atl-metadata {display:flex; align-items:center; flex-wrap:wrap; gap:8px;}
+  .atl-class-line {font-weight:600; margin-bottom:7px;}
+  .atl-code {display:inline-block; border-radius:7px; padding:4px 9px; background:#dff0ef;
+    color:#087e7b; font-size:12px; font-weight:650;}
+  .atl-name {font-size:14px;}
+  .atl-metadata {color:var(--text-dim,#687385); gap:14px; font-size:12px;}
+  .atl-meta-item {display:inline-flex; align-items:center; gap:6px;}
+  .atl-meta-item svg {width:15px; height:15px;}
+  .atl-arrow {height:19px; width:19px; flex:none; color:var(--text-dim,#687385);}
+  .atl-description { margin:0; color:var(--text-dim,#687385); font-size:13px; }
+  .atl-title {font-size:15px; margin:0 0 6px;}
+  .attendance-log-group-header {display:flex; align-items:flex-start; justify-content:space-between;
+    flex-wrap:wrap; gap:10px;}
+  .attendance-log-group-counts {display:flex; flex-wrap:wrap; align-items:center; gap:7px;}
+  .attendance-section-label {font-size:13px; font-weight:600; margin-top:16px;}
+  .attendance-section-label span {font-size:11px; font-weight:400; color:var(--text-dim,#687385);}
+  .attendance-others {margin-top:22px; padding-top:14px; border-top:1px solid var(--border-soft,#dfe5ec);}
+  .attendance-others-header {display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    align-items:center; margin-bottom:8px;}
+  .attendance-others-header h3 {font-size:15px; margin:0 0 4px;}
+  .attendance-others-header p, .attendance-log-explanation {font-size:12px;
+    color:var(--text-dim,#687385); margin:0 0 8px;}
+  .attendance-other-total, .attendance-other-type {font-size:12px; padding:3px 8px;
+    border-radius:12px; background:#e2f0ee; color:#007b78;}
+  .attendance-others-empty, .attendance-unknown-time {color:var(--text-dim,#687385);}
+  @media (max-width:640px) {
+    .atl-class-link {gap:10px; padding:12px;}
+    .atl-class-icon {width:40px; height:40px;}
+    .atl-arrow {width:16px;}
+    .attendance-log-group .table thead {display:none;}
+    .attendance-log-group .table tr {display:block; border-bottom:1px solid var(--border-soft,#dfe5ec); padding:8px 0;}
+    .attendance-log-group .table td {display:flex; gap:8px; justify-content:space-between; border:0;}
+    .attendance-log-group .table td::before {content:attr(data-label); font-size:11px;
+      color:var(--text-dim,#687385);}
+  }
+</style>
+{% endblock %}

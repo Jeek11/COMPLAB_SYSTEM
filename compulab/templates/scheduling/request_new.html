@@ -1,0 +1,334 @@
+{% extends base_template|default:"base.html" %}
+{% load lab_schedule %}
+{% block title %}Log a Reservation{% endblock %}
+
+{% block content %}
+
+<style>
+  /* Scoped to Log a Reservation, including the Walk-in option. */
+  .cl-reservation-wrap { max-width: 680px; }
+  .cl-reservation-heading {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 16px;
+  }
+  .cl-reservation-heading h1 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3; }
+  .cl-reservation-card { padding: 20px; max-width: 100%; }
+  .cl-reservation-card .form-group { min-width: 0; margin: 0 0 14px; }
+  .cl-reservation-card .form-row {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px; margin-bottom: 14px;
+  }
+  .cl-reservation-card .form-row > .form-group { width: auto; min-width: 0; margin: 0; }
+  .cl-reservation-card .form-row:has(> .form-group:only-child) { grid-template-columns: 1fr; }
+  .cl-reservation-card .form-control { width: 100%; max-width: 100%; }
+  .cl-reservation-card .form-label { display: block; margin-bottom: 6px; }
+  .cl-reservation-card .form-actions {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);
+  }
+  .cl-reservation-card .form-actions .action-btn { justify-content: center; }
+  .cl-reservation-card #requester-search-results {
+    display: none; position: absolute; z-index: 10;
+    background: var(--surface-raised); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    width: 100%; max-height: 220px; overflow-y: auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+  }
+  /* ---- In the modal (layout only) ----
+     The modal body does not scroll as a whole: the fields get their own
+     scroll area and the Cancel / Log reservation bar sits under it as the
+     modal footer, so it can never cover a field. The buttons stay inside
+     the <form>, so submitting works exactly as before. No card frame or
+     extra padding inside the modal: the fields use its full width. */
+  #appModalBody:has(> .cl-reservation-wrap) { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+  #appModalBody .cl-reservation-wrap { max-width: none; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #appModalBody .cl-reservation-card {
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+    padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  #appModalBody .cl-reservation-card > form { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #appModalBody .cl-res-fields {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    padding: var(--modal-pad-y) var(--modal-pad) 4px;
+  }
+  #appModalBody .cl-reservation-wrap .cl-reservation-card form > .form-actions:last-child {
+    position: static; flex: none; margin: 0; justify-content: flex-end; box-shadow: none;
+    padding: 12px var(--modal-pad) calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border); background: var(--surface);
+  }
+  #appModalBody .cl-reservation-card form > .form-actions > .primary { order: 2; }  /* Cancel, then the primary */
+  /* the notes box doesn't need 10 rows in the modal */
+  #appModalBody .cl-reservation-card textarea { height: 84px; min-height: 0; }
+  @media (max-width: 767px) {
+    .cl-reservation-heading h1 { font-size: 18px; }
+    .cl-reservation-card { padding: 16px; }
+    .cl-reservation-card .form-row { grid-template-columns: 1fr; gap: 14px; }
+    .cl-reservation-card .form-actions .action-btn { flex: 1; }
+  }
+</style>
+
+<section class="cl-reservation-wrap">
+{% comment %}
+  In the modal the shared header band shows the title and its X is the only
+  close control, so this heading row is not shown there (the h1 stays in the
+  page because the script below updates it for Walk-in). The full page keeps
+  its heading and a Back link instead of an X.
+{% endcomment %}
+<div class="cl-reservation-heading"{% if is_modal %} style="display:none"{% endif %}>
+  <h1 id="request-form-heading">Log a reservation</h1>
+  {% if not is_modal %}
+  <a href="{% url 'manage_requests' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to requests</a>
+  {% endif %}
+</div>
+
+<div class="card cl-reservation-card">
+  <form method="post" novalidate
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Log this reservation?', text: 'A new reservation request will be submitted.', icon: 'question', confirmButtonText: 'Yes, log it', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    <div class="cl-res-fields">{# in the modal: the scrolling part; the buttons below stay fixed #}
+    {% if form.non_field_errors %}
+      <div class="form-errors">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="form-group">
+        <label class="form-label" for="{{ form.requester_type.id_for_label }}">Requester type</label>
+        <select name="{{ form.requester_type.html_name }}"
+                id="{{ form.requester_type.id_for_label }}" class="form-control" required>
+          {% for option in form.requester_type %}
+            {{ option }}
+          {% endfor %}
+          <option value="__pc_override_checkin__">Override Check-in</option>
+          <option value="__pc_manual_unlock__">Manual Unlock (Guest)</option>
+        </select>
+        {% if form.requester_type.errors %}<div class="form-errors">{{ form.requester_type.errors|join:", " }}</div>{% endif %}
+    </div>
+
+    <div class="form-group" style="position:relative;">
+      <label class="form-label" id="requester-search-label" for="requester-search">Search requester</label>
+      <input type="text" id="requester-search" class="form-control" autocomplete="off"
+             placeholder="Search by name or ID number">
+      <div id="requester-search-results" class="search-results"></div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.requester_id_number.id_for_label }}">Requester ID</label>
+        {{ form.requester_id_number }}
+        {% if form.requester_id_number.errors %}<div class="form-errors">{{ form.requester_id_number.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.requester_name.id_for_label }}">Requester name</label>
+        {{ form.requester_name }}
+        {% if form.requester_name.errors %}<div class="form-errors">{{ form.requester_name.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.lab.id_for_label }}">Laboratory</label>
+        {{ form.lab }}
+        {% if form.lab.errors %}<div class="form-errors">{{ form.lab.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.subject.id_for_label }}">Subject</label>
+        {{ form.subject }}
+        {% if form.subject.errors %}<div class="form-errors">{{ form.subject.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.date.id_for_label }}">Date</label>
+        {{ form.date }}
+        {% if form.date.errors %}<div class="form-errors">{{ form.date.errors|join:", " }}</div>{% endif %}
+        {% lab_schedule_hint form %}
+      </div>
+      <div class="form-group" id="student-count-group">
+        <label class="form-label" for="{{ form.student_count.id_for_label }}">Number of students</label>
+        {{ form.student_count }}
+        {% if form.student_count.errors %}<div class="form-errors">{{ form.student_count.errors|join:", " }}</div>{% endif %}
+        {% include "scheduling/partials/pc_sharing_note.html" with lab_id=form.lab.id_for_label count_id=form.student_count.id_for_label %}
+      </div>
+      <div class="form-group" id="pcs-requested-group" style="display:none;">
+        <label class="form-label" for="{{ form.pcs_requested.id_for_label }}">PCs needed</label>
+        {{ form.pcs_requested }}
+        {% if form.pcs_requested.errors %}<div class="form-errors">{{ form.pcs_requested.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.start_time.id_for_label }}">Start time</label>
+        {{ form.start_time }}
+        {% if form.start_time.errors %}<div class="form-errors">{{ form.start_time.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.end_time.id_for_label }}">End time</label>
+        {{ form.end_time }}
+        {% if form.end_time.errors %}<div class="form-errors">{{ form.end_time.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.notes.id_for_label }}">Notes (optional)</label>
+      {{ form.notes }}
+      {% if form.notes.errors %}<div class="form-errors">{{ form.notes.errors|join:", " }}</div>{% endif %}
+    </div>
+    </div>{# /.cl-res-fields #}
+
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-calendar"/></svg> <span id="request-submit-label">Log reservation</span></button>
+      <a href="{% url 'manage_requests' %}" class="action-btn"
+         onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }">Cancel</a>
+    </div>
+  </form>
+</div>
+</section>
+
+<script>
+(function() {
+  var typeSelect = document.getElementById('{{ form.requester_type.id_for_label }}');
+  var searchLabel = document.getElementById('requester-search-label');
+  var searchInput = document.getElementById('requester-search');
+  var resultsBox = document.getElementById('requester-search-results');
+  var idField = document.getElementById('{{ form.requester_id_number.id_for_label }}');
+  var nameField = document.getElementById('{{ form.requester_name.id_for_label }}');
+  var debounceTimer = null;
+
+  var LABELS = {
+    instructor: 'Search Instructor', student: 'Search Student', group: 'Search Student (group representative)',
+    walk_in: 'Search requester', override: 'Search requester',
+  };
+  // 'group', 'walk_in', and 'override' aren't distinct account roles — they
+  // search across every registered student/instructor account (see the
+  // 'any' branch in accounts.views.search_requesters).
+  var SEARCH_ROLE = {group: 'any', walk_in: 'any', override: 'any'};
+
+  function rawType() {
+    return typeSelect ? typeSelect.value : 'student';
+  }
+
+  function currentRole() {
+    return SEARCH_ROLE[rawType()] || rawType();
+  }
+
+  function updateLabel() {
+    if (searchLabel) searchLabel.textContent = LABELS[rawType()] || 'Search requester';
+    var isWalkIn = rawType() === 'walk_in';
+    var heading = document.getElementById('request-form-heading');
+    var submitLabel = document.getElementById('request-submit-label');
+    if (heading) heading.textContent = isWalkIn ? 'Walk-in Reservation' : 'Log a reservation';
+    // In the modal the visible title is the header band's: keep it in step.
+    var bandTitle = document.getElementById('appModalTitle');
+    if (bandTitle && heading && heading.closest('#appModalBody')) bandTitle.textContent = heading.textContent;
+    if (submitLabel) submitLabel.textContent = isWalkIn ? 'Log walk-in' : 'Log reservation';
+  }
+
+  var studentCountGroup = document.getElementById('student-count-group');
+  var pcsRequestedGroup = document.getElementById('pcs-requested-group');
+  var studentCountInput = document.getElementById('{{ form.student_count.id_for_label }}');
+  var studentCountHelp = document.getElementById('student-count-help');
+
+  function updateFieldVisibility() {
+    var isCapacityType = (rawType() === 'walk_in' || rawType() === 'override');
+    if (studentCountGroup) studentCountGroup.style.display = isCapacityType ? 'none' : '';
+    if (pcsRequestedGroup) pcsRequestedGroup.style.display = isCapacityType ? '' : 'none';
+  }
+
+  function doSearch(q) {
+    var url = '{% url "search_requesters" %}?role=' + encodeURIComponent(currentRole()) + '&q=' + encodeURIComponent(q);
+    fetch(url).then(function(r) { return r.json(); }).then(function(data) {
+      renderResults(data.results || []);
+    });
+  }
+
+  function renderResults(results) {
+    resultsBox.innerHTML = '';
+    if (!results.length) {
+      resultsBox.style.display = 'none';
+      return;
+    }
+    results.forEach(function(r) {
+      var item = document.createElement('div');
+      var extra = [r.department, r.year_level].filter(Boolean).join(' — ');
+      item.textContent = r.full_name + ' — ' + r.id_number + (extra ? ' (' + extra + ')' : '');
+      item.style.cursor = 'pointer';
+      item.style.padding = '8px 10px';
+      item.addEventListener('mouseenter', function() { item.style.background = 'var(--border-soft)'; });
+      item.addEventListener('mouseleave', function() { item.style.background = ''; });
+      item.addEventListener('click', function() { selectResult(r); });
+      resultsBox.appendChild(item);
+    });
+    resultsBox.style.display = 'block';
+  }
+
+  function selectResult(r) {
+    idField.value = r.id_number;
+    nameField.value = r.full_name;
+    searchInput.value = r.full_name;
+    resultsBox.style.display = 'none';
+    resultsBox.innerHTML = '';
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function() {
+      clearTimeout(debounceTimer);
+      var q = searchInput.value.trim();
+      debounceTimer = setTimeout(function() { doSearch(q); }, 250);
+    });
+    searchInput.addEventListener('focus', function() {
+      if (searchInput.value.trim()) doSearch(searchInput.value.trim());
+    });
+    document.addEventListener('click', function(e) {
+      if (resultsBox && !resultsBox.contains(e.target) && e.target !== searchInput) {
+        resultsBox.style.display = 'none';
+      }
+    });
+  }
+
+  // The last two dropdown entries are navigation actions, not Django
+  // SessionRequest.requester_type choices. Keep the real reservation type
+  // selected, and open the existing permission-checked timed-access views.
+  // Reuse the site-wide modal when present (including when this form is
+  // itself inside a modal); otherwise use ordinary same-origin navigation.
+  var reservationLab = document.getElementById('{{ form.lab.id_for_label }}');
+  var actionURLs = {
+    '__pc_override_checkin__': '{% url "override_checkin" %}',
+    '__pc_manual_unlock__': '{% url "manual_unlock" %}'
+  };
+  var lastReservationType = typeSelect ? typeSelect.value : '';
+
+  function openRequesterPCAction(actionValue) {
+    var path = actionURLs[actionValue];
+    if (!path) return false;
+    if (typeSelect) typeSelect.value = lastReservationType;
+    var address = new URL(path, window.location.href);
+    if (reservationLab && reservationLab.value) {
+      address.searchParams.set('lab', reservationLab.value);
+    }
+    var target = address.pathname + address.search;
+    if (typeof openAppModal === 'function') {
+      openAppModal(target, typeSelect);
+    } else {
+      window.location.assign(target);
+    }
+    return true;
+  }
+
+  if (typeSelect) {
+    typeSelect.addEventListener('change', function() {
+      if (openRequesterPCAction(typeSelect.value)) return;
+      lastReservationType = typeSelect.value;
+      updateLabel();
+      updateFieldVisibility();
+      searchInput.value = '';
+      resultsBox.style.display = 'none';
+    });
+  }
+
+  updateLabel();
+  updateFieldVisibility();
+})();
+</script>
+
+{% endblock %}

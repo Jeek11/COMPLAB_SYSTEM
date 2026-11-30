@@ -1,0 +1,77 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Record Completion{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Record maintenance completion</h1>
+    <div class="sub">{% if item %}{{ item }} · {{ item.lab.name }} · now {{ item.get_status_display }} / {{ item.get_condition_display }}{% else %}{{ log.pc.pc_id }} · {{ log.pc.lab.name }} · No equipment linked{% endif %}{% if log.started_on %} · started {{ log.started_on|date:"M j, Y" }}{% else %} · planned {{ log.maintenance_date|date:"M j, Y" }}{% endif %}</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:680px">
+  {% if log.problem %}<p style="font-size:13px; margin:0 0 12px"><strong>Problem:</strong> {{ log.problem }}</p>{% endif %}
+  <form method="post" novalidate id="completeForm"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Record this completion?', text: 'The outcome decides what happens to the item. This is recorded once.', icon: 'question', confirmButtonText: 'Yes, record it', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-group">
+      <span class="form-label" id="outcomeLabel">Outcome <span aria-hidden="true" style="color:var(--red)">*</span></span>
+      <div role="radiogroup" aria-labelledby="outcomeLabel" style="display:grid; gap:6px; padding-top:4px;">
+        {% for radio in form.outcome %}
+          <label style="display:flex; gap:8px; align-items:flex-start; font-size:13px;">{{ radio.tag }}
+            <span>{{ radio.choice_label }}
+              <span class="helptext">{% if radio.data.value == 'fixed' %}Back In service, with the condition after the repair.{% elif radio.data.value == 'not_fixed' %}Stays Under maintenance (Damaged).{% elif radio.data.value == 'replaced' %}Replaced by another item: this one is Retired and taken off its workstation.{% else %}Marked For disposal and taken off its workstation; finish the disposal later.{% endif %}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+      {% if form.outcome.errors %}<div class="form-errors" role="alert">{{ form.outcome.errors|join:" " }}</div>{% endif %}
+    </div>
+    <div class="form-row" id="conditionRow">
+      {% if form.resulting_condition %}{% include "labs/partials/form_field.html" with field=form.resulting_condition %}{% endif %}
+      {% include "labs/partials/form_field.html" with field=form.completed_on %}
+      {% if not form.resulting_condition %}<div></div>{% endif %}
+    </div>
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.work_performed wide=True %}
+    </div>
+    {% if form.resolve_issue %}
+    <div class="form-group">
+      <label style="display:flex; gap:8px; align-items:flex-start; font-size:13px; cursor:pointer;">
+        {{ form.resolve_issue }}
+        <span>{{ form.resolve_issue.label }} <span class="helptext">“{{ log.issue.title }}” — only if this fixed what was reported. Left unticked, the report stays as it is.</span></span>
+      </label>
+    </div>
+    {% endif %}
+    {% if form.restricted_pc %}
+    <div class="form-group">
+      <p class="helptext" id="restrictedPcNote">{{ form.restricted_pc.pc_id }} is Under maintenance for this record. With <strong>Fixed</strong> it can be used again automatically, but only when nothing else blocks it (other maintenance, blocking or equipment issues, missing or retired required equipment). Otherwise it stays restricted for what remains.</p>
+    </div>
+    {% endif %}
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Record completion</button>
+      <a href="{% if return_to %}{{ return_to }}{% else %}{% url 'maintenance_logs' %}{% endif %}" class="action-btn"
+         onclick="if (this.closest('#appModalBody')) { event.preventDefault(); appModalBack('{{ return_to|escapejs }}'); }"><svg class="btn-icon"><use href="#icon-x"/></svg> {% if return_to %}Back{% else %}Cancel{% endif %}</a>
+    </div>
+  </form>
+</div>
+<script>
+/* the condition after repair matters only for Fixed (the server checks it either way) */
+(function () {
+  var f = document.getElementById('completeForm');
+  if (!f) return;
+  var cond = f.elements['resulting_condition'];
+  if (!cond) return;
+  function sync() {
+    var v = (f.querySelector('input[name="outcome"]:checked') || {}).value;
+    cond.closest('.form-group').style.visibility = v === 'fixed' || !v ? '' : 'hidden';
+  }
+  Array.prototype.forEach.call(f.querySelectorAll('input[name="outcome"]'), function (r) { r.addEventListener('change', sync); });
+  sync();
+})();
+</script>
+
+{% endblock %}

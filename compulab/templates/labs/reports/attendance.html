@@ -1,0 +1,150 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Attendance Report{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Attendance report</h1>
+    <div class="sub">{{ day }}{% if lab_locked and locked_lab %} · {{ locked_lab.name }}{% endif %}</div>
+  </div>
+  <div style="display:flex; gap:10px;">
+    <a href="{% url 'report_attendance_export' %}?{{ request.GET.urlencode }}&format=pdf" class="action-btn"><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> Export as PDF</a>
+    <a href="{% url 'report_attendance_export' %}?{{ request.GET.urlencode }}&format=excel" class="action-btn primary"><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Export as Excel</a>
+    <a href="{% url 'analytics' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back</a>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" class="form-row" style="grid-template-columns: {% if lab_locked %}1fr auto{% else %}1fr 1fr auto{% endif %}; align-items:end; gap:10px;">
+    {% if not lab_locked %}{# Lab In-Charge: one lab only, so no Laboratory filter #}
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">Laboratory</label>
+      <select name="lab" class="form-control">
+        <option value="">All labs</option>
+        {% for lab in all_labs %}
+          <option value="{{ lab.pk }}" {% if selected_lab == lab.pk|stringformat:"s" %}selected{% endif %}>{{ lab.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">Date</label>
+      <input type="date" name="day" class="form-control" value="{{ day|date:'Y-m-d' }}">
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-chart"/></svg> Generate report</button>
+    </div>
+  </form>
+</div>
+
+{% for row in rows %}
+  <div class="card">
+    <div class="section-title">
+      {{ row.session.lab.name }} — {{ row.session.subject }}
+      <span class="count">{{ row.session.start_time|time:"H:i" }}–{{ row.session.end_time|time:"H:i" }}</span>
+    </div>
+    {% if row.has_roster %}
+      <p style="font-size:12px; color:#3B6D11; margin-bottom:10px;">Roster attached: <a href="{% url 'roster_detail' row.session.roster_id %}" class="js-modal-link">{{ row.session.roster.name }}</a> — present/late/absent below are real names.</p>
+    {% else %}
+      <p style="font-size:12px; color:#BA7517; margin-bottom:10px;">No roster attached to this session — absent count is an estimate only. <a href="{% url 'roster_list' %}">Attach a roster</a> for real names.</p>
+    {% endif %}
+    <div class="metrics" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 12px;">
+      <div class="metric green">
+        <div class="metric-label">Present</div>
+        <div class="metric-val">{{ row.present_count }}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Late</div>
+        <div class="metric-val">{{ row.late_count }}</div>
+      </div>
+      <div class="metric red">
+        <div class="metric-label">Absent{% if not row.has_roster %} (estimated){% endif %}</div>
+        <div class="metric-val">{{ row.absent_count }}</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Expected</div>
+        <div class="metric-val">{{ row.expected_count }}</div>
+      </div>
+    </div>
+    <table class="table">
+      <thead><tr><th>Name</th><th>ID number</th><th>PC(s) used</th><th>First login</th><th>Last logout</th></tr></thead>
+      <tbody>
+        {% for p in row.present %}
+          <tr>
+            <td>{{ p.name }}</td>
+            <td>{{ p.id_number }}</td>
+            <td>{{ p.pc }}</td>
+            <td>{{ p.time|date:"H:i" }}</td>
+            <td>{{ p.time_out|date:"H:i"|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5"><p class="empty">No on-time attendance recorded for this session.</p></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if row.late %}
+      <div class="section-title" style="margin-top:16px;">Late<span class="count">{{ row.late_count }}</span></div>
+      <table class="table">
+        <thead><tr><th>Name</th><th>ID number</th><th>PC(s) used</th><th>First login</th><th>Last logout</th></tr></thead>
+        <tbody>
+          {% for p in row.late %}
+            <tr><td>{{ p.name }}</td><td>{{ p.id_number }}</td><td>{{ p.pc }}</td><td>{{ p.time|date:"H:i"|default:"Manual" }}</td><td>{{ p.time_out|date:"H:i"|default:"—" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+    {% if row.has_roster %}
+      <div class="section-title" style="margin-top:16px;">Absent<span class="count">{{ row.absent|length }}</span></div>
+      <table class="table">
+        <thead><tr><th>Name</th><th>ID number</th></tr></thead>
+        <tbody>
+          {% for a in row.absent %}
+            <tr><td>{{ a.full_name }}</td><td>{{ a.id_number }}</td></tr>
+          {% empty %}
+            <tr><td colspan="2"><p class="empty">{% if row.pending %}No confirmed absences yet.{% else %}Everyone on the roster checked in.{% endif %}</p></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if row.pending %}
+        <div class="section-title" style="margin-top:16px;">Not yet logged in<span class="count">{{ row.pending_count }}</span></div>
+        <p style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">Class is still ongoing. These students are marked Absent only if they don't log in before the session ends.</p>
+        <table class="table">
+          <thead><tr><th>Name</th><th>ID number</th></tr></thead>
+          <tbody>
+            {% for a in row.pending %}
+              <tr><td>{{ a.full_name }}</td><td>{{ a.id_number }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    {% endif %}
+    {% if row.walk_ins %}
+      <div class="section-title" style="margin-top:16px;">Walk-in / Override<span class="count">{{ row.walk_ins|length }}</span></div>
+      <p style="font-size:12px; color:var(--text-dim); margin-bottom:8px;">Registered accounts that used a PC during this session without being the requester, on the roster, or a counted group member — not included in Present/Absent above.</p>
+      <table class="table">
+        <thead><tr><th>Name</th><th>ID number</th><th>Role</th><th>Type</th><th>PC used</th><th>Time</th></tr></thead>
+        <tbody>
+          {% for w in row.walk_ins %}
+            <tr>
+              <td>{{ w.name }}</td>
+              <td>{{ w.id_number }}</td>
+              <td>{{ w.role }}</td>
+              <td>{{ w.checkin_type }}</td>
+              <td>{{ w.pc }}</td>
+              <td>{{ w.time|date:"H:i" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </div>
+{% empty %}
+  <div class="card"><p class="empty">No sessions scheduled on this date.</p></div>
+{% endfor %}
+
+<p style="font-size:12px; color:#8b98a3;">
+  "Present" is based on students who checked in during the session (requester, roster member, or counted group member). When a class roster is attached to the session, names come straight from the roster and "Absent" lists everyone on the roster who didn't check in. Without a roster, "Absent" is only an estimate (expected count minus present count). "Walk-in / Override" lists registered accounts that used a PC during the session's slot without being part of the reservation itself — a Class reservation lets any other registered account in if the lab still has an available computer, and an Admin/Lab In-Charge can also grant access directly via Override Check-in.
+</p>
+
+{% endblock %}

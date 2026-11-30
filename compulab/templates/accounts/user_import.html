@@ -1,0 +1,114 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Import Students{% endblock %}
+{% block content %}
+
+<style>
+/* Scoped to the User & Role Management bulk-student import. */
+.uim-shell{width:100%;max-width:520px;margin:0 auto;color:var(--text);box-sizing:border-box;}
+.uim-shell.uim-page{background:var(--surface);padding:24px;border:1px solid var(--border);border-radius:14px;}
+.uim-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:5px;}
+.uim-header h1{font-size:20px;font-weight:700;line-height:1.25;margin:0;}
+.uim-close{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text-dim);font-size:22px;line-height:1;cursor:pointer;flex-shrink:0;}
+.uim-close:hover{background:var(--surface-raised);color:var(--text);}
+.uim-sub{font-size:12.5px;color:var(--text-dim);margin:0 0 20px;line-height:1.55;}
+.uim-field{margin-bottom:15px;min-width:0;}
+.uim-field label{display:block;font-size:12.5px;font-weight:600;margin:0 0 6px;}
+.uim-field select,.uim-field input[type=file]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-raised);color:var(--text);font-size:13px;}
+.uim-field input[type=file]::file-selector-button{background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;margin-right:10px;font:inherit;cursor:pointer;}
+.uim-field select:focus-visible,.uim-field input[type=file]:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}
+.uim-template-row{display:flex;align-items:center;justify-content:flex-start;margin-top:-2px;}
+.uim-template{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--blue);font-size:12px;font-weight:600;}
+.uim-template:hover{background:var(--surface-raised);text-decoration:none;}
+.uim-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-top:22px;padding-top:15px;border-top:1px solid var(--border);}
+.uim-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:9px;min-height:38px;padding:8px 17px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;}
+.uim-btn:hover{text-decoration:none;background:var(--surface-raised);}
+.uim-btn-primary{border-color:var(--blue);background:var(--blue);color:#fff;}
+.uim-btn-primary:hover{background:var(--blue);filter:brightness(.93);}
+.uim-error{color:var(--red-soft);font-size:12px;margin-top:5px;line-height:1.5;}
+.uim-result{border:1px solid var(--border);border-radius:10px;padding:13px 14px;margin-top:14px;}
+.uim-result-title{font-size:13px;font-weight:700;margin-bottom:10px;}
+.uim-result-stats{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--text-dim);}
+.uim-result-stats strong{color:var(--text);}
+.uim-details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px;}
+.uim-details summary{font-size:12px;font-weight:600;cursor:pointer;}
+.uim-details table{border-collapse:collapse;width:100%;font-size:11.5px;min-width:340px;}
+.uim-details th,.uim-details td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--border);overflow-wrap:anywhere;}
+.uim-table-scroll{max-height:200px;overflow:auto;margin-top:9px;}
+@media(max-width:480px){.uim-shell.uim-page{padding:16px;}.uim-actions .uim-btn{flex:1;}}
+</style>
+
+<div class="uim-shell{% if not is_modal %} uim-page{% endif %}">
+  {# modal: the header band shows the title and its X is the only close control #}
+  <header class="uim-header"{% if is_modal %} style="display:none"{% endif %}>
+    <h1{% if is_modal %} id="appModalTitle"{% endif %}>Import Students</h1>
+  </header>
+
+  {% if results %}
+    <p class="uim-sub">Import results</p>
+    <div class="uim-result" role="status">
+      <div class="uim-result-title">{{ results.department }}</div>
+      <div class="uim-result-stats">
+        <span><strong>{{ results.created|length }}</strong> created</span>
+        <span><strong>{{ results.skipped|length }}</strong> skipped</span>
+      </div>
+      {% if results.created %}
+      <details class="uim-details">
+        <summary>View created students ({{ results.created|length }})</summary>
+        <div class="uim-table-scroll">
+          <table><thead><tr><th>Row</th><th>Student ID</th><th>Name</th></tr></thead>
+            <tbody>{% for student in results.created %}<tr><td>{{ student.row }}</td><td>{{ student.id_number }}</td><td>{{ student.name }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </details>
+      {% endif %}
+      {% if results.skipped %}
+      <details class="uim-details">
+        <summary>View skipped rows ({{ results.skipped|length }})</summary>
+        <div class="uim-table-scroll">
+          <table><thead><tr><th>Row</th><th>Student ID</th><th>Reason</th></tr></thead>
+            <tbody>{% for student in results.skipped %}<tr><td>{{ student.row }}</td><td>{{ student.id_number }}</td><td>{{ student.errors|join:"; " }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </details>
+      {% endif %}
+    </div>
+    <div class="uim-actions" data-modal-footer>
+      {% if is_modal %}
+        <button type="button" class="uim-btn uim-btn-primary" onclick="closeAppModal();window.location.reload();">Done</button>
+      {% else %}
+        <a href="{% url 'users' %}" class="uim-btn uim-btn-primary">Back to Users</a>
+      {% endif %}
+    </div>
+  {% else %}
+    <p class="uim-sub">Upload a CSV or Excel (.xlsx) file to create student accounts.</p>
+    <form method="post" action="{% url 'user_import' %}" enctype="multipart/form-data" novalidate
+          onsubmit="event.preventDefault();compulabConfirmSubmit(this,{title:'Import student accounts?',text:'Valid rows will be created as new student accounts.',icon:'question',confirmButtonText:'Import'});return false;">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="uim-error form-errors" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <div class="uim-field form-group">
+        <label for="{{ form.department.id_for_label }}">Department</label>
+        {{ form.department }}
+        {% if form.department.errors %}<div class="uim-error form-errors" role="alert">{{ form.department.errors|join:"; " }}</div>{% endif %}
+      </div>
+      <div class="uim-field form-group">
+        <label for="{{ form.file.id_for_label }}">File (CSV / Excel)</label>
+        {{ form.file }}
+        {% if form.file.errors %}<div class="uim-error form-errors" role="alert">{{ form.file.errors|join:"; " }}</div>{% endif %}
+      </div>
+      <div class="uim-template-row">
+        <a class="uim-template" href="{% url 'user_import_template' %}" download="student_import_template.csv" aria-label="Download sample CSV template">&#8595; Download Template</a>
+      </div>
+      <div class="uim-actions" data-modal-footer>
+        {% if is_modal %}
+          <button type="button" class="uim-btn" onclick="closeAppModal()">Cancel</button>
+        {% else %}
+          <a class="uim-btn" href="{% url 'users' %}">Cancel</a>
+        {% endif %}
+        <button type="submit" class="uim-btn uim-btn-primary">Import</button>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

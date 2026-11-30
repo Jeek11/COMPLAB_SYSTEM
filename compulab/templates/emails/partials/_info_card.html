@@ -1,0 +1,17 @@
+{# Info card: optional title, label/value rows, optional text. Expects `card` (see notifications/email_content.card). #}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 20px;background-color:#f1f5fa;border:1px solid #e2e8f0;border-radius:8px;border-collapse:separate;">
+  <tr><td style="padding:14px 18px;">
+    {% if card.title %}<div style="font-size:14px;line-height:20px;font-weight:700;color:#14253a;margin:0 0 8px;">{{ card.title }}</div>{% endif %}
+    {% if card.rows %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
+      {% for label, value in card.rows %}
+      <tr>
+        <td valign="top" width="34%" style="width:34%;padding:3px 12px 3px 0;font-size:13px;line-height:20px;color:#64748b;vertical-align:top;">{{ label }}</td>
+        <td valign="top" style="padding:3px 0;font-size:13px;line-height:20px;font-weight:600;color:#14253a;vertical-align:top;word-break:break-word;">{{ value }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+    {% if card.text %}<div style="font-size:13px;line-height:20px;color:#334155;word-break:break-word;">{{ card.text|linebreaksbr }}</div>{% endif %}
+  </td></tr>
+</table>

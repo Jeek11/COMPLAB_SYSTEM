@@ -1,0 +1,2 @@
+{% extends "emails/_base.txt" %}
+{% block button %}{% if button %}{{ block.super }}{% elif verify_url %}Verify email: {{ verify_url }}{% endif %}{% endblock %}

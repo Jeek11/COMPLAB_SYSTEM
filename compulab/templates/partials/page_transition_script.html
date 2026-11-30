@@ -1,0 +1,71 @@
+{% comment %}
+  Top loading bar for real page loads (styles in page_transition_styles.html).
+  Starts when the browser begins a cross-document navigation to a page of this
+  site: links, GET filter forms, forms that save and redirect, location.reload()
+  after a modal save, back/forward. It never starts for things that do not
+  leave the page: modal links (js-modal-link), fetch/AJAX, #anchors,
+  history.replaceState, new tabs (target=_blank, Ctrl/Cmd/Shift/middle click),
+  download links and exports (files never unload the page). It is cleared on
+  pageshow (also when the page comes back from the back/forward cache), and a
+  10 s safety timeout means it can never stay stuck. Chrome/Edge use the
+  Navigation API; other browsers fall back to click/submit listeners.
+{% endcomment %}
+<script>
+(function () {
+  var bar = document.getElementById('navProgress');
+  if (!bar) return;
+  // files, not pages: the browser downloads them and stays on this page
+  var FILE_URL = /\/(static|media)\/|export|download|template|\.pdf|pdf\/|excel|xlsx|csv|[?&]format=/i;
+  var safety = null, fade = null;
+
+  function isPageUrl(url) {
+    var u;
+    try { u = new URL(url, window.location.href); } catch (e) { return false; }
+    if (u.origin !== window.location.origin) return false;
+    if (u.hash && u.pathname === window.location.pathname && u.search === window.location.search) return false;
+    return !FILE_URL.test(u.pathname + u.search);
+  }
+  function reset() {
+    clearTimeout(safety); clearTimeout(fade);
+    bar.className = 'nav-progress';
+  }
+  function finish() {
+    clearTimeout(safety);
+    bar.className = 'nav-progress is-done';
+    fade = setTimeout(reset, 450);
+  }
+  function start() {
+    reset();
+    void bar.offsetWidth;                 // restart the width animation from 0
+    bar.className = 'nav-progress is-active';
+    safety = setTimeout(finish, 10000);   // never stuck (e.g. a response that turned out to be a file)
+  }
+
+  if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+    window.navigation.addEventListener('navigate', function (e) {
+      if (!e.destination || e.destination.sameDocument || e.hashChange) return;   // replaceState, anchors
+      if (e.downloadRequest !== null && e.downloadRequest !== undefined) return;  // <a download>
+      if (!isPageUrl(e.destination.url)) return;
+      start();
+    });
+    window.navigation.addEventListener('navigateerror', reset);   // navigation cancelled / failed
+  } else {
+    // bubble phase on window: runs after the page's own handlers, so a
+    // click the modal script already took over (preventDefault) is skipped
+    window.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.hasAttribute('download') || a.classList.contains('js-modal-link')) return;
+      if (a.target && a.target !== '_self') return;
+      if (isPageUrl(a.href)) start();
+    });
+    window.addEventListener('submit', function (e) {
+      var f = e.target;
+      if (e.defaultPrevented || !f || (f.closest && f.closest('#appModalBody'))) return;
+      if (f.target && f.target !== '_self') return;
+      if (isPageUrl(f.action || window.location.href)) start();
+    });
+  }
+  window.addEventListener('pageshow', reset);   // includes pages restored from the back/forward cache
+})();
+</script>

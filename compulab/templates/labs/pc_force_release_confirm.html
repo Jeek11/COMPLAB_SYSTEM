@@ -1,0 +1,59 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Force Release Stuck Session{% endblock %}
+
+{% block content %}
+{# Small confirmation modal (appModalDecorate in base.html). Opened from the Force Release action on PC Power Status. #}
+<div hidden data-modal-kind="confirm"></div>
+
+<div class="page-header">
+  <div>
+    <h1>Force Release Stuck Session</h1>
+    <div class="sub">{{ pc.pc_id }} · {{ pc.lab.name }}</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:560px">
+  {% if reason %}
+    <dl class="fr-details" aria-label="Stuck session details">
+      <div><dt>Workstation</dt><dd>{{ pc.pc_id }}</dd></div>
+      <div><dt>Laboratory</dt><dd>{{ pc.lab.name }}</dd></div>
+      <div><dt>Session</dt><dd>{{ occupant|default:"Unknown occupant" }}{% if pc.current_session %} · {{ pc.current_session.subject }}{% if pc.current_session.reservation_code %} ({{ pc.current_session.reservation_code }}){% endif %}{% endif %}</dd></div>
+      <div><dt>Session start</dt><dd>{% if session_started %}{{ session_started|date:"M d, Y g:i A" }}{% else %}Not recorded{% endif %}</dd></div>
+      <div><dt>Last activity</dt><dd>{% if pc.last_active %}{{ pc.last_active|date:"M d, Y g:i:s A" }}{% else %}No activity reported{% endif %}</dd></div>
+      <div><dt>Why it is stuck</dt><dd>{{ reason|capfirst }}.</dd></div>
+    </dl>
+    <p class="fr-warning" role="note">
+      This workstation has a confirmed stuck session. Are you sure you want to force release it?
+      Existing attendance records, session history, equipment issues, and maintenance restrictions will be preserved.
+      Only the server-side session is cleared; nothing is sent to the PC.
+    </p>
+    <form method="post" action="{% url 'pc_force_release' pc.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="token" value="{{ token }}">
+      <div class="form-actions">
+        <a href="{% url 'pc_status' %}" class="action-btn" onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+        <button type="submit" class="action-btn danger"><svg class="btn-icon"><use href="#icon-unlock"/></svg> Confirm Force Release</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="fr-info" role="status">
+      {{ pc.pc_id }} does not have a confirmed stuck session right now{% if pc.current_user or pc.current_guest_name or pc.status == 'in_use' %} — its session is active and normal{% endif %}, so there is nothing to force release.
+      Normal sessions end through the student's logout or the reservation's end time.
+    </p>
+    <div class="form-actions">
+      <a href="{% url 'pc_status' %}" class="action-btn" onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Close</a>
+    </div>
+  {% endif %}
+</div>
+
+<style>
+.fr-details{ margin:0 0 14px; display:flex; flex-direction:column; gap:7px; font-size:13px; }
+.fr-details > div{ display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px; }
+.fr-details dt{ color:var(--text-dim); font-weight:500; }
+.fr-details dd{ margin:0; color:var(--text); font-weight:600; overflow-wrap:anywhere; }
+.fr-warning{ font-size:13px; line-height:1.6; margin:0 0 16px; padding:10px 12px; border-radius:8px;
+  background:var(--amber-dim); color:var(--text); border:1px solid color-mix(in srgb, var(--amber) 40%, transparent); }
+.fr-info{ font-size:13px; line-height:1.6; margin:0 0 16px; }
+@media (max-width:480px){ .fr-details > div{ grid-template-columns:1fr; gap:2px; } }
+</style>
+{% endblock %}

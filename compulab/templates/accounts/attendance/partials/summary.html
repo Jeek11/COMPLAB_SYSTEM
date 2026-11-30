@@ -1,0 +1,138 @@
+{# Per-class attendance summary, shown inside a class page (selected_roster_key). #}
+<style>
+  .asum { padding:0; overflow:hidden; margin-top:14px; }
+  .asum-head { display:flex; justify-content:space-between; align-items:flex-end; gap:14px; flex-wrap:wrap; padding:16px 20px; border-bottom:1px solid var(--border,#e2e6eb); }
+  .asum-head h2 { font-size:15px; font-weight:700; margin:0; color:var(--text); }
+  .asum-head p { margin:3px 0 0; font-size:12px; color:var(--text-dim,#687385); }
+  .asum-form { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+  .asum-form .form-group { margin:0; }
+  .asum-form .form-label { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim,#687385); }
+  .asum-empty { padding:28px 20px; text-align:center; color:var(--text-dim,#687385); font-size:13px; }
+  .asum-foot { display:flex; gap:10px; flex-wrap:wrap; padding:14px 20px; border-top:1px solid var(--border,#e2e6eb); background:var(--surface-raised,#f6f9fb); }
+  @media (max-width:640px) { .asum-head, .asum-foot { padding:14px; } .asum-form { width:100%; } .asum-form .form-group { flex:1; } }
+
+  .asum { border:1px solid var(--border,#e2e6eb); border-top:3px solid #4b5cff; border-radius:16px; box-shadow:0 4px 18px rgba(31,47,86,.05); }
+  .asum.card:hover { transform:none; }
+  .asum-head { padding:24px; align-items:center; background:linear-gradient(115deg,rgba(75,92,255,.065),rgba(15,118,110,.035)); }
+  .asum-heading { display:flex; align-items:center; gap:14px; flex:1 1 260px; }
+  .asum-icon { display:grid; place-items:center; width:50px; height:50px; flex:none; border-radius:14px; background:rgba(75,92,255,.12); color:#4b5cff; }
+  .asum-icon svg { width:25px; height:25px; }
+  .asum-eyebrow { display:block; margin-bottom:5px; font-size:10px; font-weight:750; letter-spacing:.14em; color:var(--green,#0f766e); }
+  .asum-head h2 { font-size:19px; letter-spacing:-.02em; }
+  .asum-head p { line-height:1.6; margin-top:5px; }
+  .asum-form { gap:12px; }
+  .asum-form .form-label { display:block; margin-bottom:7px; font-weight:600; }
+  .asum-form .form-control { min-height:46px; width:100%; box-sizing:border-box; border-radius:10px; background:var(--surface,#fff); }
+  .asum-form .form-control:focus-visible, .asum-generate:focus-visible { outline:3px solid rgba(75,92,255,.4); outline-offset:3px; }
+  .asum .asum-generate { min-height:46px; padding:0 18px; border-radius:10px; background:linear-gradient(135deg,#4b5cff,#3849e6); color:#fff; box-shadow:0 4px 10px rgba(75,92,255,.18); display:inline-flex; justify-content:center; align-items:center; gap:8px; font-weight:650; }
+  .asum .asum-generate:hover { background:#3545d6; box-shadow:0 5px 14px rgba(75,92,255,.25); }
+  .asum-empty { padding:30px 20px; margin:0; }
+  .asum-empty-icon { display:inline-grid; place-items:center; width:44px; height:44px; border-radius:50%; background:rgba(15,118,110,.08); color:var(--green,#0f766e); }
+  .asum-empty-icon svg { width:21px; height:21px; }
+  .asum-empty h3 { font-size:14px; margin:12px 0 5px; color:var(--text,#172033); }
+  .asum-empty p { margin:0 0 5px; }
+  .asum-empty > span:last-child { font-size:12px; }
+  @media (max-width:640px) { .asum-head { padding:18px; } .asum-heading { flex-basis:100%; } .asum-form { width:100%; } .asum-form .form-group { flex:1 1 160px; min-width:0; } .asum .asum-generate { flex:1 1 180px; } }
+  .asum-status { display:inline-block; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:600; white-space:nowrap; background:#eef0ff; color:#4353bf; }
+  .asum-status.present { background:#e3f4ee; color:#087552; }
+  .asum-status.late { background:#fff3d6; color:#8b5a00; }
+  .asum-status.absent { background:#ffe8e8; color:#b32e3b; }
+  .asum-status.pending { background:#eef1f6; color:#52637a; }
+
+  .asum-session { padding:22px; background:var(--surface-raised,#f6f9fb); border-bottom:1px solid var(--border,#e2e6eb); }
+  .asum-info-grid, .asum-totals { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+  .asum-info { display:flex; align-items:center; gap:12px; padding:16px; border:1px solid var(--border,#e2e6eb); border-radius:13px; background:var(--surface,#fff); min-width:0; }
+  .asum-info > div { min-width:0; }
+  .asum-info strong { display:block; font-size:14px; line-height:1.5; color:var(--text,#172033); overflow-wrap:anywhere; }
+  .asum-info-symbol { display:grid; place-items:center; width:40px; height:40px; border-radius:11px; background:rgba(15,118,110,.1); color:var(--green,#0f766e); flex:none; }
+  .asum-line-icon { width:21px; height:21px; flex:none; }
+  .asum-label { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim,#687385); margin-bottom:4px; }
+  .asum-total { padding:15px 18px; border:1px solid var(--border,#e2e6eb); border-radius:13px; background:var(--surface,#fff); }
+  .asum-total strong { display:block; font-size:26px; line-height:1.2; margin:6px 0 3px; color:var(--text,#172033); }
+  .asum-total > span:last-child { font-size:11px; color:var(--text-dim,#687385); }
+  .asum-total.present { border-top:3px solid #168468; } .asum-total.present strong { color:#087552; }
+  .asum-total.late { border-top:3px solid #e4a32b; } .asum-total.late strong { color:#8b5a00; }
+  .asum-total.absent { border-top:3px solid #de6370; } .asum-total.absent strong { color:#b32e3b; }
+  .asum-notice { display:flex; gap:12px; align-items:center; padding:15px 18px; margin:0 0 14px; background:rgba(245,173,39,.12); border:1px solid rgba(228,163,43,.4); border-radius:12px; font-size:12px; line-height:1.6; color:var(--text-dim,#687385); }
+  .asum-notice svg { color:#bd7b00; } .asum-notice strong { color:var(--text,#172033); }
+  .asum-roster { border:1px solid var(--border,#e2e6eb); border-radius:14px; background:var(--surface,#fff); overflow:hidden; }
+  .asum-roster-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:20px; border-bottom:1px solid var(--border,#e2e6eb); }
+  .asum-roster-heading h3 { margin:0 0 6px; font-size:16px; color:var(--text,#172033); }
+  .asum-roster-heading p { margin:0; font-size:12px; line-height:1.6; color:var(--text-dim,#687385); }
+  .asum-count { flex:none; padding:4px 11px; border:1px solid var(--border,#e2e6eb); border-radius:20px; background:var(--surface-raised,#f6f9fb); color:var(--text-dim,#687385); font-size:11px; font-weight:650; }
+  .asum-student-list { list-style:none; padding:0; margin:0; }
+  .asum-student { display:flex; align-items:center; gap:18px; padding:15px 20px; border-bottom:1px solid var(--border,#e2e6eb); }
+  .asum-student:last-child { border-bottom:0; }
+  .asum-student:hover { background:var(--surface-raised,#f6f9fb); }
+  .asum-avatar { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:50%; background:rgba(15,118,110,.12); color:var(--green,#0f766e); font-size:13px; font-weight:700; }
+  .asum-identity { flex:1; min-width:0; }
+  .asum-identity strong { display:block; font-size:14px; font-weight:600; color:var(--text,#172033); overflow-wrap:anywhere; }
+  .asum-identity > span { display:block; margin-top:3px; font:12px ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--text-dim,#687385); overflow-wrap:anywhere; }
+  .asum-roster-note { padding:14px 20px; border-top:1px solid var(--border,#e2e6eb); font-size:12px; color:var(--text-dim,#687385); background:var(--surface-raised,#f6f9fb); }
+  @media(max-width:1000px) { .asum-info-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:640px) { .asum-session { padding:14px; } .asum-totals { grid-template-columns:repeat(2,minmax(0,1fr)); } .asum-info { padding:12px; gap:8px; } .asum-info-symbol { width:30px; height:34px; } .asum-info strong { font-size:12px; } .asum-roster-heading { padding:16px; flex-wrap:wrap; } .asum-student { gap:12px; padding:14px; flex-wrap:wrap; } .asum-identity { flex-basis:calc(100% - 60px); } .asum-student .asum-status { margin-left:54px; } }
+  @media(max-width:380px) { .asum-info-grid { grid-template-columns:1fr; } }
+  .asum .asum-clear { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:0 16px; border:1px solid var(--border,#e2e6eb); border-radius:10px; background:var(--surface,#fff); color:var(--text-dim,#687385); font-weight:600; white-space:nowrap; text-decoration:none; }
+  .asum .asum-clear:hover { background:var(--surface-raised,#f6f9fb); color:var(--text,#172033); border-color:#a7b0c4; }
+  .asum .asum-clear:focus-visible { outline:3px solid rgba(75,92,255,.4); outline-offset:3px; }
+  @media(max-width:640px) { .asum .asum-clear { flex:1 1 130px; } }
+</style>
+<div class="card asum" id="attendance-summary">
+  <div class="asum-head">
+    <div class="asum-heading">
+      <span class="asum-icon" aria-hidden="true">{% include "accounts/attendance/partials/summary_icon.html" with icon="chart" %}</span>
+      <div><span class="asum-eyebrow">CLASS REPORT</span>
+      <h2>Attendance summary</h2>
+      <p>Review present, late and absent students for each session.</p></div>
+    </div>
+    <form method="get" class="asum-form" action="#attendance-summary">
+      <input type="hidden" name="per_page" value="{{ attendance_per_page|default:10 }}">
+      <div class="form-group">
+        <label class="form-label" for="attendance-summary-date">Summary date</label>
+        <input type="date" id="attendance-summary-date" name="summary_date" required class="form-control" value="{{ summary_date|date:'Y-m-d' }}">
+      </div>
+      <button type="submit" class="action-btn primary asum-generate"><svg class="btn-icon" aria-hidden="true"><use href="#icon-chart"/></svg> Generate summary</button>
+      <a href="{% url 'attendance_class_log' selected_roster_key %}#attendance-summary" class="action-btn asum-clear" title="Reset the summary date to today and clear filters"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg> Clear filter</a>
+    </form>
+  </div>
+
+  {% if summary_rows %}
+  {% for row in summary_rows %}
+  <section class="asum-session" aria-label="{{ row.session.subject }} attendance summary">
+    <div class="asum-info-grid">
+      <div class="asum-info"><span class="asum-info-symbol" aria-hidden="true">{% include "accounts/attendance/partials/summary_icon.html" with icon="book" %}</span><div><span class="asum-label">Subject</span><strong>{{ row.session.subject }}</strong></div></div>
+      <div class="asum-info"><span class="asum-info-symbol" aria-hidden="true">{% include "accounts/attendance/partials/summary_icon.html" with icon="calendar" %}</span><div><span class="asum-label">Date</span><strong>{{ summary_date|date:"D, M d, Y" }}</strong></div></div>
+      <div class="asum-info"><span class="asum-info-symbol" aria-hidden="true">{% include "accounts/attendance/partials/summary_icon.html" with icon="clock" %}</span><div><span class="asum-label">Time</span><strong>{{ row.session.start_time|time:"g:i A" }} – {{ row.session.end_time|time:"g:i A" }}</strong></div></div>
+      <div class="asum-info"><span class="asum-info-symbol" aria-hidden="true">{% include "accounts/attendance/partials/summary_icon.html" with icon="monitor" %}</span><div><span class="asum-label">Lab</span><strong>{{ row.session.lab.name }}</strong></div></div>
+    </div>
+    <div class="asum-totals">
+      <div class="asum-total"><span class="asum-label">Enrolled students</span><strong>{{ row.expected_count }}</strong><span>on the class roster</span></div>
+      <div class="asum-total present"><span class="asum-label">Present</span><strong>{% if row.not_started or not row.has_roster %}—{% else %}{{ row.present_count }}{% endif %}</strong><span>students</span></div>
+      <div class="asum-total late"><span class="asum-label">Late</span><strong>{% if row.not_started or not row.has_roster %}—{% else %}{{ row.late_count }}{% endif %}</strong><span>students</span></div>
+      <div class="asum-total absent"><span class="asum-label">Absent</span><strong>{% if row.not_started or not row.has_roster %}—{% else %}{{ row.absent_count }}{% endif %}</strong><span>students</span></div>
+    </div>
+    {% if row.in_progress and row.pending_count %}<div class="asum-notice">{% include "accounts/attendance/partials/summary_icon.html" with icon="clock" %}<span><strong>Class is ongoing.</strong> {{ row.pending_count }} student{{ row.pending_count|pluralize }} haven't logged in yet. They are marked Absent only if they don't log in before the session ends at {{ row.session.end_time|time:"g:i A" }}.</span></div>{% endif %}
+    {% if row.not_started %}<div class="asum-notice">{% include "accounts/attendance/partials/summary_icon.html" with icon="clock" %}<span><strong>Session hasn't started yet.</strong> Attendance statuses will be available once the session begins.</span></div>{% endif %}
+    <div class="asum-roster">
+      <div class="asum-roster-heading"><div><h3>Enrolled students</h3><p>Present / Late / Absent, per student. Official class roster only.</p></div><span class="asum-count">{{ row.students|length }} students</span></div>
+      <ul class="asum-student-list">
+        {% for student in row.students %}
+        <li class="asum-student">
+          <span class="asum-avatar" aria-hidden="true">{{ student.name|default:student.id_number|slice:":1"|upper }}</span>
+          <div class="asum-identity"><strong>{{ student.name }}</strong><span>{{ student.id_number }}{% if student.first_login %} · {{ student.first_login|time:"g:i A" }}–{% if student.last_logout %}{{ student.last_logout|time:"g:i A" }}{% else %}…{% endif %}{% endif %}{% if student.pcs %} · {{ student.pcs }}{% endif %}</span></div>
+          <span class="asum-status {{ student.status }}">{{ student.status_label }}</span>
+        </li>
+        {% empty %}<li class="asum-empty">No enrolled students in this class.</li>{% endfor %}
+      </ul>
+      <div class="asum-roster-note">Walk-in / Others are excluded from this summary and its exports.</div>
+    </div>
+  </section>
+  {% endfor %}
+  <div class="asum-foot">
+    <a href="{% url 'attendance_summary_export' %}?summary_date={{ summary_date|date:'Y-m-d' }}&amp;roster_id={{ selected_roster_key }}&amp;format=pdf" class="action-btn"><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> Export as PDF</a>
+    <a href="{% url 'attendance_summary_export' %}?summary_date={{ summary_date|date:'Y-m-d' }}&amp;roster_id={{ selected_roster_key }}&amp;format=excel" class="action-btn primary"><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Export as Excel</a>
+  </div>
+  {% else %}
+    <div class="asum-empty"><span class="asum-empty-icon" aria-hidden="true"><svg class="btn-icon"><use href="#icon-calendar"/></svg></span><h3>No sessions scheduled</h3><p>No sessions of this class on {{ summary_date|date:"M d, Y" }}.</p><span>Choose another date to view its attendance summary.</span></div>
+  {% endif %}
+</div>

@@ -1,0 +1,54 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Transfer equipment{% endblock %}
+
+{% block content %}
+<div hidden data-modal-title="Transfer equipment" data-modal-meta="{{ item }} · now in {{ item.lab.name }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}"></div>
+<div class="page-header">
+  <div>
+    <h1>Transfer equipment</h1>
+    <div class="sub">{{ item }} · now in {{ item.lab.name }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}</div>
+  </div>
+</div>
+
+<div class="card"{% if not is_modal %} style="max-width:680px"{% endif %}>
+  <form method="post" novalidate id="transferForm"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Transfer this equipment?', text: 'Its assignment changes and the move is kept in its history.', icon: 'question', confirmButtonText: 'Yes, transfer', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.to_lab %}
+      {% include "labs/partials/form_field.html" with field=form.to_pc %}
+    </div>
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.moved_on %}
+      <div></div>
+    </div>
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.reason wide=True %}
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Transfer</button>
+      <a href="{% url 'inventory' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+<script>
+/* only the chosen laboratory's workstations (the server checks it either way) */
+(function () {
+  var f = document.getElementById('transferForm');
+  if (!f) return;
+  var lab = f.elements['to_lab'], pc = f.elements['to_pc'];
+  function sync() {
+    var id = lab ? lab.value : '';
+    Array.prototype.forEach.call(pc.options, function (o) {
+      if (!o.value) return;
+      var other = id && o.dataset.lab !== id;
+      o.hidden = !!other; o.disabled = !!other;
+      if (other && o.selected) pc.value = '';
+    });
+  }
+  if (lab && lab.tagName === 'SELECT') lab.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{% endblock %}

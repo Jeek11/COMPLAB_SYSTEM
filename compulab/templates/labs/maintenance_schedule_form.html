@@ -1,0 +1,57 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Schedule Maintenance{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>{% if linked_issue %}Start maintenance{% else %}Schedule maintenance{% endif %}</h1>
+    <div class="sub">{% if linked_issue %}For the report “{{ linked_issue.title }}”{% else %}Plan maintenance for one item; start it now or later{% endif %}</div>
+  </div>
+</div>
+
+<div class="card"{% if not is_modal %} style="max-width:680px"{% endif %}>
+  <form method="post" novalidate
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Save this maintenance?', text: (this.elements['start_now'] && this.elements['start_now'].checked) ? 'The item goes Under maintenance now.' : 'The maintenance will be scheduled.', icon: 'question', confirmButtonText: 'Yes, save', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+    {% if target_equipment %}
+      <div class="la-target" role="note" style="margin:0 0 14px; padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; line-height:1.5;">
+        <span style="color:var(--text-dim);">Maintenance for</span>
+        <strong>{{ target_equipment.name }}</strong>{% if target_equipment.asset_tag %} · {{ target_equipment.asset_tag }}{% endif %}
+        · {% if target_equipment.assigned_pc %}{{ target_equipment.assigned_pc.pc_id }} · {% endif %}{{ target_equipment.lab.name }}
+      </div>
+    {% endif %}
+    {{ form.issue }}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.equipment %}
+      {% include "labs/partials/form_field.html" with field=form.maintenance_date %}
+    </div>
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.problem wide=True %}
+    </div>
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.assigned_technician %}
+      <div></div>
+    </div>
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.notes wide=True %}
+    </div>
+    <div class="form-group">
+      <label style="display:flex; gap:8px; align-items:flex-start; font-size:13px; cursor:pointer;">
+        {{ form.start_now }} <span>{{ form.start_now.label }}</span>
+      </label>
+      {% if form.start_now.errors %}<div class="form-errors" role="alert">{{ form.start_now.errors|join:" " }}</div>{% endif %}
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-save"/></svg> Save</button>
+      <a href="{% if return_to %}{{ return_to }}{% else %}{% url 'maintenance_logs' %}{% endif %}" class="action-btn"
+         onclick="if (this.closest('#appModalBody')) { event.preventDefault(); appModalBack('{{ return_to|escapejs }}'); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

@@ -1,0 +1,51 @@
+{% comment %}
+  Smooth page changes (progressive enhancement, CSS only). Included in the
+  <head> of base.html (shell=True: sidebar / topbar / footer stay still and
+  only the main content fades in) and of auth_base.html (no shell: a short
+  whole-page fade). Browsers without cross-document View Transitions
+  (Firefox, older Safari) simply navigate as before. Modals and SweetAlert
+  are untouched. Also the top loading bar's look (see
+  page_transition_script.html) and the page background that prevents a
+  white flash between pages.
+{% endcomment %}
+<style>
+  /* no white flash between pages: paint the page colour before anything else */
+  html { background-color: #0a0e12; color-scheme: dark; }
+  html[data-theme="light"] { background-color: #f2f5f7; color-scheme: light; }
+
+  @view-transition { navigation: auto; }
+  /* the root (whole page) only crossfades briefly */
+  ::view-transition-group(root) { animation-duration: 160ms; }
+{% if shell %}
+  /* app shell: one element per name; it stays still (the new page's copy
+     simply replaces the old one, no crossfade, no movement) */
+  .app > .sidebar { view-transition-name: sidebar; }
+  .app > .main > .topbar { view-transition-name: topbar; }
+  .app > .main > .app-footer { view-transition-name: footer; }
+  ::view-transition-group(sidebar), ::view-transition-group(topbar), ::view-transition-group(footer) { animation: none; }
+  ::view-transition-old(sidebar), ::view-transition-old(topbar), ::view-transition-old(footer) { display: none; }
+  ::view-transition-new(sidebar), ::view-transition-new(topbar), ::view-transition-new(footer) { animation: none; mix-blend-mode: normal; }
+  /* the main content: old page fades out quickly, new page fades in with a slight rise */
+  .app > .main > .content { view-transition-name: main; }
+  ::view-transition-group(main) { animation: none; }
+  ::view-transition-old(main) { animation: cl-vt-out 120ms ease-out both; }
+  ::view-transition-new(main) { animation: cl-vt-in 200ms ease-out both; }
+{% endif %}
+  @keyframes cl-vt-out { to { opacity: 0; } }
+  @keyframes cl-vt-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* top loading bar (shown while the next page loads) */
+  .nav-progress {
+    position: fixed; top: 0; left: 0; z-index: 4000; height: 3px; width: 0; opacity: 0;
+    background: var(--blue, #1d4ed8); box-shadow: 0 0 6px rgba(29, 78, 216, .45);
+    pointer-events: none; transition: opacity 200ms ease;
+  }
+  .nav-progress.is-active { opacity: 1; width: 80%; transition: width 8s cubic-bezier(.1, .7, .2, 1), opacity 120ms ease; }
+  .nav-progress.is-done { opacity: 0; width: 100%; transition: width 150ms ease-out, opacity 250ms ease 150ms; }
+
+  @media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+    .nav-progress.is-active, .nav-progress.is-done { transition: none; }
+  }
+</style>

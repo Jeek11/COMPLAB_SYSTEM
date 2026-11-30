@@ -1,0 +1,260 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Lab Schedule{% endblock %}
+
+{% block content %}
+
+<style>
+.ls-filter-form{display:grid; grid-template-columns:1.6fr 1fr 1fr auto auto; gap:12px; align-items:end; min-width:0;}
+.ls-filter-form > *{min-width:0;}
+.ls-label{font-size:12px; font-weight:500; color:var(--text-dim); margin-bottom:6px; display:block;}
+.ls-input{width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:var(--bg); color:var(--text); font-family:inherit;}
+.ls-btn{display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap;}
+.ls-btn.primary{background:var(--green); border-color:var(--green); color:#0a0e12; font-weight:600;}
+.ls-btn:hover{border-color:var(--text-faint); text-decoration:none;}
+
+/* ---- section header (TODAY / UPCOMING / PAST) ---- */
+.ls-section{margin-bottom:18px;}
+.ls-section-head{display:flex; align-items:center; gap:8px; padding:14px 16px; font-size:13px; font-weight:700; letter-spacing:.02em;}
+.ls-section-icon{width:22px; height:22px; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+.ls-section-icon svg{width:13px; height:13px;}
+.ls-section.today .ls-section-head{color:#2563eb;}
+.ls-section.today .ls-section-icon{background:#2563eb; color:#fff;}
+.ls-section.upcoming .ls-section-head{color:var(--green);}
+.ls-section.upcoming .ls-section-icon{background:var(--green); color:#0a0e12;}
+.ls-section.past .ls-section-head{color:var(--text-dim);}
+.ls-section.past .ls-section-icon{background:var(--text-faint); color:var(--surface);}
+.ls-section-date{font-weight:400; color:var(--text-dim); margin-left:2px;}
+/* ---- today rows (highlighted, but share ONE header like the lists below) ---- */
+.ls-today-list-head{display:grid; grid-template-columns:1fr 1.4fr 1.4fr 1fr 96px; gap:10px; padding:6px 16px; font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.03em;}
+.ls-today-row{display:grid; grid-template-columns:1fr 1.4fr 1.4fr 1fr 96px; gap:10px; align-items:center; padding:14px 16px; border-left:3px solid #2563eb; background:color-mix(in srgb, #2563eb 6%, var(--surface)); margin:6px 4px; border-radius:0 10px 10px 0;}
+.ls-pill{justify-self:end; background:#2563eb; color:#fff; font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; letter-spacing:.03em;}
+
+/* today: the class happening NOW stands out; finished ones fade; upcoming keep the blue */
+.ls-today-row.running{border-left:5px solid #16a34a; background:color-mix(in srgb, #16a34a 14%, var(--surface)); box-shadow:0 0 0 1.5px color-mix(in srgb, #16a34a 45%, transparent); font-weight:600;}
+.ls-today-row.ended{border-left-color:var(--text-faint); background:var(--bg); color:var(--text-dim); opacity:.78;}
+.ls-pill.running{background:#16a34a;}
+.ls-pill.running::before{content:""; display:inline-block; width:6px; height:6px; margin-right:6px; border-radius:50%; background:#fff; animation:ls-pulse 1.4s ease-in-out infinite;}
+.ls-pill.ended{background:var(--text-faint); color:var(--surface);}
+@keyframes ls-pulse{0%,100%{opacity:1;} 50%{opacity:.25;}}
+@media (prefers-reduced-motion:reduce){.ls-pill.running::before{animation:none;}}
+
+/* ---- list rows (upcoming/past) ---- */
+.ls-list-head{display:grid; grid-template-columns:1.1fr 1fr 1.4fr 1.4fr 1fr 20px; gap:10px; padding:6px 16px; font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.03em;}
+.ls-row{display:grid; grid-template-columns:1.1fr 1fr 1.4fr 1.4fr 1fr 20px; gap:10px; align-items:center; padding:12px 16px; border-top:1px solid var(--border); font-size:13.5px; color:var(--text);}
+.ls-row:hover{background:var(--bg);}
+.ls-row.past{color:var(--text-dim); opacity:.75;}
+.ls-row.past .ls-date{text-decoration:line-through;}
+.ls-row .ls-icon-wrap{display:inline-flex; align-items:center; gap:6px;}
+.ls-row .chip{display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:6px; background:var(--bg); font-size:12.5px;}
+.ls-row .chevron{color:var(--text-faint); justify-self:end;}
+
+.ls-viewmore{display:flex; justify-content:center; padding:12px;}
+.ls-viewmore button{background:none; border:none; color:var(--green); font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:4px;}
+.ls-vm-arrow{display:inline-block; transition:transform .15s ease;}
+.ls-hidden-row{display:none;}
+
+@media (max-width:900px){
+  .ls-filter-form{grid-template-columns:1fr 1fr;}
+}
+@media (max-width:640px){
+  .ls-filter-form{grid-template-columns:1fr; gap:10px;}
+  .ls-list-head{display:none;}
+  .ls-row{grid-template-columns:1fr auto; row-gap:4px;}
+  .ls-today-list-head{display:none;}
+  .ls-today-row{grid-template-columns:1fr auto; row-gap:4px;}
+}
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Lab schedule</h1>
+    <div class="sub">{{ lab.name|default:"No lab assigned" }}</div>
+  </div>
+  <a href="{% url 'analytics' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-eye"/></svg> View reports</a>
+</div>
+
+{% if lab %}
+<div class="card" style="margin-bottom:16px;">
+  <form method="get" class="ls-filter-form">
+    <div>
+      <label class="ls-label" for="ls-q">Search</label>
+      <input type="text" id="ls-q" name="q" class="ls-input" placeholder="Subject or instructor…" value="{{ selected_q }}">
+    </div>
+    <div>
+      <label class="ls-label" for="ls-from">From</label>
+      <input type="date" id="ls-from" name="date_from" class="ls-input" value="{{ selected_date_from }}">
+    </div>
+    <div>
+      <label class="ls-label" for="ls-to">To</label>
+      <input type="date" id="ls-to" name="date_to" class="ls-input" value="{{ selected_date_to }}">
+    </div>
+    {% if is_searching %}
+      <a href="{% url 'lab_schedule' %}" class="ls-btn">Clear</a>
+    {% endif %}
+    <button type="submit" class="ls-btn primary">Search</button>
+  </form>
+</div>
+{% endif %}
+
+{% if lab %}
+
+  {% if is_searching %}
+    {# ---- flat filtered results (search mode) ---- #}
+    <div class="card">
+      <div class="ls-list-head">
+        <div>Date</div><div>Time</div><div>Subject</div><div>Instructor</div><div>Students / PCs</div><div></div>
+      </div>
+      {% for session in sessions %}
+        <div class="ls-row {% if session.date < today %}past{% endif %}">
+          <div class="ls-date">{{ session.date|date:"M d, Y" }}</div>
+          <div>{{ session.start_time|time:"H:i" }}–{{ session.end_time|time:"H:i" }}</div>
+          <div><span class="chip">{{ session.subject }}</span></div>
+          <div><span class="chip">{{ session.requester_name }}</span></div>
+          <div><span class="chip">{% if session.requester_type == 'walk_in' or session.requester_type == 'override' %}{{ session.pcs_requested }} PC{{ session.pcs_requested|pluralize }}{% else %}{{ session.student_count }}{% endif %}</span></div>
+          <div></div>
+        </div>
+      {% empty %}
+        <p class="empty" style="padding:16px;">No sessions match your search.</p>
+      {% endfor %}
+    </div>
+
+  {% else %}
+    {# ---- TODAY ---- #}
+    <div class="card ls-section today" style="margin-bottom:16px;">
+      <div class="ls-section-head">
+        <span class="ls-section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        TODAY <span class="ls-section-date">&bull; {{ today|date:"M d, Y" }}</span>
+      </div>
+      {% if today_sessions %}
+        <div class="ls-today-list-head">
+          <div>Time</div><div>Subject</div><div>Instructor</div><div>Students / PCs</div><div></div>
+        </div>
+        {% for session in today_sessions %}
+          <div class="ls-today-row {{ session.phase }}" data-start="{{ session.start_ms }}" data-end="{{ session.end_ms }}">
+            <div>{{ session.start_time|time:"H:i" }}–{{ session.end_time|time:"H:i" }}</div>
+            <div><span class="chip">{{ session.subject }}</span></div>
+            <div><span class="chip">{{ session.requester_name }}</span></div>
+            <div><span class="chip">{% if session.requester_type == 'walk_in' or session.requester_type == 'override' %}{{ session.pcs_requested }} PC{{ session.pcs_requested|pluralize }}{% else %}{{ session.student_count }}{% endif %}</span></div>
+            <span class="ls-pill {{ session.phase }}">{% if session.phase == 'running' %}ONGOING{% elif session.phase == 'ended' %}DONE{% else %}UPCOMING{% endif %}</span>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="empty" style="padding:16px;">No sessions scheduled for today.</p>
+      {% endif %}
+    </div>
+
+    {# ---- UPCOMING ---- #}
+    <div class="card ls-section upcoming" style="margin-bottom:16px;">
+      <div class="ls-section-head">
+        <span class="ls-section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></span>
+        UPCOMING
+      </div>
+      {% if upcoming_sessions %}
+        <div class="ls-list-head">
+          <div>Date</div><div>Time</div><div>Subject</div><div>Instructor</div><div>Students / PCs</div><div></div>
+        </div>
+        {% for session in upcoming_sessions %}
+          <div class="ls-row {% if forloop.counter > 5 %}ls-hidden-row{% endif %}" data-group="upcoming">
+            <div class="ls-date">{{ session.date|date:"M d, Y" }}</div>
+            <div>{{ session.start_time|time:"H:i" }}–{{ session.end_time|time:"H:i" }}</div>
+            <div><span class="chip">{{ session.subject }}</span></div>
+            <div><span class="chip">{{ session.requester_name }}</span></div>
+            <div><span class="chip">{% if session.requester_type == 'walk_in' or session.requester_type == 'override' %}{{ session.pcs_requested }} PC{{ session.pcs_requested|pluralize }}{% else %}{{ session.student_count }}{% endif %}</span></div>
+            <div class="chevron">&rsaquo;</div>
+          </div>
+        {% endfor %}
+        {% if upcoming_sessions|length > 5 %}
+          <div class="ls-viewmore">
+            <button type="button" onclick="lsToggle('upcoming', this)" data-more-label="View more upcoming" data-less-label="View less upcoming"><span class="ls-vm-label">View more upcoming</span> <span class="ls-vm-arrow">&#9660;</span></button>
+          </div>
+        {% endif %}
+      {% else %}
+        <p class="empty" style="padding:16px;">No upcoming sessions.</p>
+      {% endif %}
+    </div>
+
+    {# ---- PAST ---- #}
+    <div class="card ls-section past">
+      <div class="ls-section-head">
+        <span class="ls-section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>
+        PAST
+      </div>
+      {% if past_sessions %}
+        {% for session in past_sessions %}
+          <div class="ls-row past {% if forloop.counter > 3 %}ls-hidden-row{% endif %}" data-group="past">
+            <div class="ls-date">{{ session.date|date:"M d, Y" }}</div>
+            <div>{{ session.start_time|time:"H:i" }}–{{ session.end_time|time:"H:i" }}</div>
+            <div><span class="chip">{{ session.subject }}</span></div>
+            <div><span class="chip">{{ session.requester_name }}</span></div>
+            <div><span class="chip">{% if session.requester_type == 'walk_in' or session.requester_type == 'override' %}{{ session.pcs_requested }} PC{{ session.pcs_requested|pluralize }}{% else %}{{ session.student_count }}{% endif %}</span></div>
+            <div class="chevron">&rsaquo;</div>
+          </div>
+        {% endfor %}
+        {% if past_sessions|length > 3 %}
+          <div class="ls-viewmore">
+            <button type="button" onclick="lsToggle('past', this)" data-more-label="View more past" data-less-label="View less past"><span class="ls-vm-label">View more past</span> <span class="ls-vm-arrow">&#9660;</span></button>
+          </div>
+        {% endif %}
+      {% else %}
+        <p class="empty" style="padding:16px;">No past sessions.</p>
+      {% endif %}
+    </div>
+
+    <script>
+      function lsToggle(group, btn) {
+        var rows = document.querySelectorAll('.ls-row[data-group="' + group + '"].ls-hidden-row');
+        var label = btn.querySelector('.ls-vm-label');
+        var arrow = btn.querySelector('.ls-vm-arrow');
+        var isCollapsed = rows.length > 0;
+        rows.forEach(function(r){ r.classList.remove('ls-hidden-row'); });
+
+        if (isCollapsed) {
+          // was collapsed, now expanded -> show "View less"
+          label.textContent = btn.dataset.lessLabel;
+          arrow.style.transform = 'rotate(180deg)';
+          btn.dataset.expanded = 'true';
+        } else {
+          // was expanded, now re-collapse -> hide the extra rows again
+          var allRows = document.querySelectorAll('.ls-row[data-group="' + group + '"]');
+          allRows.forEach(function(r, i){
+            var limit = group === 'upcoming' ? 5 : 3;
+            if (i >= limit) r.classList.add('ls-hidden-row');
+          });
+          label.textContent = btn.dataset.moreLabel;
+          arrow.style.transform = 'rotate(0deg)';
+          btn.dataset.expanded = 'false';
+        }
+      }
+    </script>
+  {% endif %}
+
+{% else %}
+  <div class="card"><p class="empty">You don't have a lab assigned yet. Contact an admin.</p></div>
+{% endif %}
+
+<script>
+(function () {
+  var rows = document.querySelectorAll('.ls-today-row[data-start]');
+  if (!rows.length) return;
+  // Use the server's clock (not the PC's) so highlighting matches the attendance rules.
+  var offset = {{ server_now_ms|default:0 }} - Date.now();
+  function refresh() {
+    var now = Date.now() + offset;
+    rows.forEach(function (row) {
+      var phase = now < +row.dataset.start ? 'upcoming' : (now < +row.dataset.end ? 'running' : 'ended');
+      row.classList.remove('upcoming', 'running', 'ended');
+      row.classList.add(phase);
+      var pill = row.querySelector('.ls-pill');
+      if (pill) {
+        pill.classList.remove('upcoming', 'running', 'ended');
+        pill.classList.add(phase);
+        pill.textContent = phase === 'running' ? 'ONGOING' : (phase === 'ended' ? 'DONE' : 'UPCOMING');
+      }
+    });
+  }
+  refresh();
+  setInterval(refresh, 15000);
+})();
+</script>
+
+{% endblock %}

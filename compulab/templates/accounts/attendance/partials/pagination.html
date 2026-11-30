@@ -1,0 +1,47 @@
+{# Instructor Attendance: identical controls/order to Admin > User & Role Management. #}
+{% if log_groups.paginator.count %}
+<nav class="um-pagination attendance-pagination" aria-label="Class attendance pagination">
+  <div class="attendance-pagination__left">
+    <span class="attendance-pagination__count">Showing {{ log_groups.start_index }} to {{ log_groups.end_index }} of {{ log_groups.paginator.count }} sessions</span>
+
+    <form method="get" action="#attendance-history" class="attendance-pagination__size-form">
+      <input type="hidden" name="summary_date" value="{{ summary_date|date:'Y-m-d' }}">
+      <input type="hidden" name="log_date" value="{{ log_date }}">
+      <input type="hidden" name="log_student" value="{{ log_student }}">
+      <input type="hidden" name="log_session" value="{{ log_session }}">
+      <label for="attendance-per-page" class="sr-only">Sessions per page</label>
+      <select id="attendance-per-page" name="per_page" class="um-per-page attendance-pagination__select" onchange="this.form.submit()">
+        <option value="10" {% if attendance_per_page == 10 %}selected{% endif %}>10 per page</option>
+        <option value="25" {% if attendance_per_page == 25 %}selected{% endif %}>25 per page</option>
+        <option value="50" {% if attendance_per_page == 50 %}selected{% endif %}>50 per page</option>
+      </select>
+    </form>
+  </div>
+
+  <div class="um-page-btns attendance-pagination__controls">
+    {% if log_groups.has_previous %}
+      <a class="um-page-btn" href="?summary_date={{ summary_date|date:'Y-m-d' }}&amp;log_date={{ log_date|urlencode }}&amp;log_student={{ log_student|urlencode }}&amp;log_session={{ log_session|urlencode }}&amp;per_page={{ attendance_per_page }}&amp;page=1#attendance-history" title="First page" aria-label="First page">&laquo;</a>
+      <a class="um-page-btn" href="?summary_date={{ summary_date|date:'Y-m-d' }}&amp;log_date={{ log_date|urlencode }}&amp;log_student={{ log_student|urlencode }}&amp;log_session={{ log_session|urlencode }}&amp;per_page={{ attendance_per_page }}&amp;page={{ log_groups.previous_page_number }}#attendance-history" title="Previous page" aria-label="Previous page">&lsaquo;</a>
+    {% else %}
+      <span class="um-page-btn disabled" aria-disabled="true" title="First page">&laquo;</span>
+      <span class="um-page-btn disabled" aria-disabled="true" title="Previous page">&lsaquo;</span>
+    {% endif %}
+
+    {% for page_no in log_groups.paginator.page_range %}
+      {% if page_no == log_groups.number %}
+        <span class="um-page-btn active" aria-current="page" aria-label="Page {{ page_no }}">{{ page_no }}</span>
+      {% elif page_no > log_groups.number|add:'-3' and page_no < log_groups.number|add:'3' %}
+        <a class="um-page-btn" href="?summary_date={{ summary_date|date:'Y-m-d' }}&amp;log_date={{ log_date|urlencode }}&amp;log_student={{ log_student|urlencode }}&amp;log_session={{ log_session|urlencode }}&amp;per_page={{ attendance_per_page }}&amp;page={{ page_no }}#attendance-history" aria-label="Page {{ page_no }}">{{ page_no }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if log_groups.has_next %}
+      <a class="um-page-btn" href="?summary_date={{ summary_date|date:'Y-m-d' }}&amp;log_date={{ log_date|urlencode }}&amp;log_student={{ log_student|urlencode }}&amp;log_session={{ log_session|urlencode }}&amp;per_page={{ attendance_per_page }}&amp;page={{ log_groups.next_page_number }}#attendance-history" title="Next page" aria-label="Next page">&rsaquo;</a>
+      <a class="um-page-btn" href="?summary_date={{ summary_date|date:'Y-m-d' }}&amp;log_date={{ log_date|urlencode }}&amp;log_student={{ log_student|urlencode }}&amp;log_session={{ log_session|urlencode }}&amp;per_page={{ attendance_per_page }}&amp;page={{ log_groups.paginator.num_pages }}#attendance-history" title="Last page" aria-label="Last page">&raquo;</a>
+    {% else %}
+      <span class="um-page-btn disabled" aria-disabled="true" title="Next page">&rsaquo;</span>
+      <span class="um-page-btn disabled" aria-disabled="true" title="Last page">&raquo;</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

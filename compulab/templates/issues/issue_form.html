@@ -1,0 +1,404 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{% if object %}Update Issue{% else %}Report Issue{% endif %}{% endblock %}
+
+{% block content %}
+
+{% comment %}
+One layout for Report / Log an issue (Instructor, Admin, Lab In-Charge) and Update issue.
+UI only: every field keeps its name, values, default and rules (pills are radio inputs).
+{% endcomment %}
+<style>
+  .ir2-wrap { max-width: 960px; margin: 0 auto; }
+  .ir2-wrap.ir2--modal { max-width: none; }
+  .ir2-card { padding: 22px 24px; }
+  .ir2-section { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
+  .ir2-section:last-of-type { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+  .ir2-section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .ir2-step { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--topbar-accent-tint); color: var(--topbar-accent); font-size: 11px; font-weight: 700; line-height: 22px; text-align: center; }
+  .ir2-section-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .ir2-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; min-width: 0; }
+  .ir2-row > * { min-width: 0; }
+  .ir2-req { color: var(--red-soft); }
+  .ir2-hint { font-size: 11.5px; color: var(--text-faint); margin-top: -6px; }
+  .ir2-muted { font-size: 12.5px; color: var(--text-faint); margin: 0; }
+  .ir2-label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .ir2-count { font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  .ir2-card textarea { resize: vertical; line-height: 1.5; }
+  .ir2-desc textarea { height: 130px; min-height: 110px; }
+  .ir2-card select:disabled { opacity: .6; cursor: not-allowed; }
+  /* pills (radio inputs) */
+  .ir2-pills-field { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+  .ir2-pills-field legend { padding: 0; }
+  .ir2-pills { display: flex; flex-wrap: wrap; gap: 8px; position: relative; }
+  .ir2-pill-input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+  .ir2-pill { display: inline-flex; align-items: center; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border);
+              background: var(--surface-raised); color: var(--text-dim); font-size: 12.5px; font-weight: 500; cursor: pointer;
+              transition: background-color .15s ease, border-color .15s ease, color .15s ease; user-select: none; }
+  .ir2-pill:hover { border-color: var(--text-faint); color: var(--text); }
+  .ir2-pill-input:checked + .ir2-pill { background: var(--topbar-accent-tint); border-color: var(--topbar-accent); color: var(--topbar-accent); font-weight: 600; }
+  .ir2-pill-input:checked + .ir2-pill--low { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+  .ir2-pill-input:checked + .ir2-pill--medium { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+  .ir2-pill-input:checked + .ir2-pill--high { background: var(--red-dim); border-color: var(--red); color: var(--red-soft); }
+  .ir2-pill-input:focus-visible + .ir2-pill { outline: 2px solid var(--topbar-accent); outline-offset: 2px; }
+  /* footer */
+  .ir2-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+  .ir2-actions .form-actions { margin: 0 0 0 auto; }
+  /* modal: same look, single column */
+  .ir2--modal .ir2-row { grid-template-columns: 1fr; }
+  .ir2--modal .ir2-card { padding: 18px; }
+  @media (max-width: 1099px) {
+    .ir2-wrap { max-width: none; }
+    .ir2-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 767px) {
+    .ir2-card { padding: 16px; }
+    .ir2-actions .form-actions { width: 100%; flex-direction: column-reverse; align-items: stretch; margin: 0; }
+    .ir2-actions .form-actions .action-btn { width: 100%; }
+  }
+</style>
+
+<div class="ir2-wrap{% if is_modal %} ir2--modal{% endif %}">
+
+<div class="page-header">
+  <div>
+    <h1>{% if object %}Update issue{% else %}Report a new issue{% endif %}</h1>
+    <div class="sub">{% if object %}{{ object.title }}{% else %}Tell us what needs attention. Admin and your lab's In-Charge are notified right away.{% endif %}</div>
+  </div>
+</div>
+
+<div class="card ir2-card">
+  <form method="post" enctype="multipart/form-data" novalidate
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: '{% if object %}Save changes?{% else %}Log this issue?{% endif %}', text: '{% if object %}Details for this issue will be updated.{% else %}A new issue report will be logged.{% endif %}', icon: 'question', confirmButtonText: '{% if object %}Yes, save{% else %}Yes, log issue{% endif %}', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+    {% if target_equipment %}
+      <div class="la-target" role="note" style="margin:0 0 14px; padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; line-height:1.5;">
+        <span style="color:var(--text-dim);">Reporting an issue for</span>
+        <strong>{{ target_equipment.name }}</strong>{% if target_equipment.asset_tag %} · {{ target_equipment.asset_tag }}{% endif %}
+        · {% if target_equipment.assigned_pc %}{{ target_equipment.assigned_pc.pc_id }} · {% endif %}{{ target_equipment.lab.name }}
+      </div>
+    {% endif %}
+    {% if form.non_field_errors %}
+      <div class="form-errors">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    {% if form.pc %}
+    {# ---------------- Report / Log a new issue ---------------- #}
+    <section class="ir2-section">
+      <div class="ir2-section-head">
+        <span class="ir2-step">1</span>
+        <div class="ir2-section-title">Where is the problem?</div>
+      </div>
+      <div class="ir2-row">
+        <div class="form-group">
+          <label class="form-label" for="{{ form.lab.id_for_label }}">Laboratory <span class="ir2-req">*</span></label>
+          {{ form.lab }}
+          {% if form.lab.errors %}<div class="form-errors">{{ form.lab.errors|join:", " }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="{{ form.pc.id_for_label }}">PC <span class="helptext" style="display:inline">(optional)</span></label>
+          {{ form.pc }}
+          {% if form.pc.errors %}<div class="form-errors">{{ form.pc.errors|join:", " }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="ir2-hint" id="irPcHint">Choose a laboratory first to see its PCs. Leave PC empty for a general laboratory issue.</div>
+      {% if form.blocks_pc_use %}{# Phase 4: asked only when a PC is chosen #}
+      <div class="form-group" id="irBlocks" style="margin-top:10px">
+        <span class="form-label">Blocks PC use? <span class="ir2-req">*</span></span>
+        {% for radio in form.blocks_pc_use %}<label style="display:flex; gap:8px; align-items:flex-start; font-size:13px; margin:5px 0; cursor:pointer">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+        {% if form.blocks_pc_use.errors %}<div class="form-errors">{{ form.blocks_pc_use.errors|join:", " }}</div>{% endif %}
+      </div>
+      <script>
+      (function () {
+        var box = document.getElementById('irBlocks');
+        var pc = box && box.closest('form').querySelector('select[name="pc"]');
+        if (!pc) return;
+        function sync() { box.hidden = !pc.value; }
+        pc.addEventListener('change', sync);
+        var lab = box.closest('form').querySelector('[name="lab"]');
+        if (lab) lab.addEventListener('change', function () { setTimeout(sync, 0); });
+        sync();
+      })();
+      </script>
+      {% endif %}
+      {% if form.asset %}{# the affected equipment: only items allocated to the chosen PC (server re-checks) #}
+      <div class="form-group" id="irAssetGroup" style="margin-top:10px">
+        <label class="form-label" for="{{ form.asset.id_for_label }}">{{ form.asset.label }}{% if request.user.role == "instructor" %} <span class="ir2-req">*</span>{% endif %}</label>
+        {{ form.asset }}
+        <span class="helptext" id="irAssetHint">{% if request.user.role == "instructor" %}Only equipment linked to this PC is listed.{% else %}With a PC chosen, only equipment linked to that PC is listed.{% endif %}</span>
+        {% if request.user.role == "instructor" %}<div class="form-errors" id="irNoEquipment" hidden role="status">No equipment is registered to this PC yet. Leave PC empty to send a general report, or ask your Lab In-Charge to register it.</div>{% endif %}
+        {% if form.asset.errors %}<div class="form-errors">{{ form.asset.errors|join:", " }}</div>{% endif %}
+      </div>
+      {% endif %}
+      {% if request.user.role == "instructor" and form.asset %}
+      <script>
+      (function () {
+        // PC chosen -> "Affected equipment" (required) lists only that PC's
+        // active equipment; a PC with none shows a message and Send is
+        // disabled. No PC -> hidden (general laboratory report). Changing the
+        // laboratory or PC clears the choice. The server re-checks all of it.
+        var group = document.getElementById('irAssetGroup');
+        var f = group && group.closest('form');
+        if (!f) return;
+        var lab = f.querySelector('[name="lab"]'), pc = f.querySelector('select[name="pc"]');
+        var asset = f.querySelector('select[name="asset"]'), none = document.getElementById('irNoEquipment');
+        var blocked = false;
+        function show() {
+          var pcId = pc ? pc.value : '';
+          var count = 0;
+          Array.prototype.forEach.call(asset.options, function (o) {
+            if (!o.value) return;
+            var mine = !!pcId && o.dataset.pc === pcId;
+            o.hidden = !mine; o.disabled = !mine;
+            if (mine) count++;
+            if (!mine && o.selected) asset.value = '';
+          });
+          group.hidden = !pcId;
+          asset.required = !!pcId;
+          asset.disabled = !pcId || !count;
+          blocked = !!(pcId && !count);
+          if (none) none.hidden = !blocked;
+          // The button comes later in the page: look it up each time.
+          f.querySelectorAll('button[type="submit"]').forEach(function (btn) { btn.disabled = blocked; });
+        }
+        if (pc) pc.addEventListener('change', function () { asset.value = ''; show(); });
+        if (lab) lab.addEventListener('change', function () { asset.value = ''; setTimeout(show, 0); });
+        // Enter key / any other path: don't send it (the server refuses it too).
+        f.addEventListener('submit', function (e) {
+          if (blocked) { e.preventDefault(); e.stopImmediatePropagation(); if (none) none.hidden = false; }
+        }, true);
+        show();
+        document.addEventListener('DOMContentLoaded', show);
+      })();
+      </script>
+      {% endif %}
+    </section>
+
+    <section class="ir2-section">
+      <div class="ir2-section-head">
+        <span class="ir2-step">2</span>
+        <div class="ir2-section-title">What happened?</div>
+      </div>
+      <div class="form-group">
+        <div class="ir2-label-row">
+          <label class="form-label" for="{{ form.title.id_for_label }}">{% if request.user.role == "instructor" %}What is broken?{% else %}Title{% endif %} <span class="ir2-req">*</span></label>
+          <span class="ir2-count" id="irTitleCount">0 / 200</span>
+        </div>
+        {{ form.title }}
+        {% if form.title.errors %}<div class="form-errors">{{ form.title.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group ir2-desc">
+        <div class="ir2-label-row">
+          <label class="form-label" for="{{ form.description.id_for_label }}">{% if request.user.role == "instructor" %}Describe the problem{% else %}Description{% endif %} <span class="ir2-req">*</span></label>
+          <span class="ir2-count" id="irDescCount">0 characters</span>
+        </div>
+        {{ form.description }}
+        {% if form.description.errors %}<div class="form-errors">{{ form.description.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="ir2-row">
+        {% if form.issue_type %}{% include "issues/partials/_pill_field.html" with field=form.issue_type legend="Type" %}{% endif %}
+        {% if form.priority %}{% include "issues/partials/_pill_field.html" with field=form.priority legend="Priority" tone=True %}{% endif %}
+      </div>
+    </section>
+
+    {% if form.assigned_technician %}{# staff only: instructors never choose who handles a report #}
+    <section class="ir2-section">
+      <div class="ir2-section-head">
+        <span class="ir2-step">3</span>
+        <div class="ir2-section-title">Handling</div>
+      </div>
+      <div class="ir2-row">
+        <div class="form-group">
+          <label class="form-label" for="{{ form.assigned_technician.id_for_label }}">Assigned to <span class="ir2-req">*</span></label>
+          {{ form.assigned_technician }}
+          {% if form.assigned_technician.errors %}<div class="form-errors">{{ form.assigned_technician.errors|join:", " }}</div>{% endif %}
+        </div>
+        {% if form.status %}
+        <div class="form-group">
+          <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
+          {{ form.status }}
+          {% if form.status.errors %}<div class="form-errors">{{ form.status.errors|join:", " }}</div>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+      <div class="ir2-hint" id="irAssignHint">Choose who will handle this report: this lab's In-Charge or an Instructor. Choose the lab first to see its In-Charge.</div>
+    </section>
+    {% endif %}
+
+    {% else %}
+    {# ---------------- Update issue (staff) ---------------- #}
+    {% if form.notes %}
+    <p class="ir2-muted" style="margin-bottom:16px;">Change status, type, priority or internal notes. To assign a technician or resolve with notes, use the sections below.</p>
+    {% else %}{# the assigned instructor's limited form #}
+    <p class="ir2-muted" style="margin-bottom:16px;">Change the status, type or priority. To resolve it, use "Mark as resolved" with resolution notes.</p>
+    {% endif %}
+    <div class="form-group">
+      <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
+      {{ form.status }}
+      {% if form.status.errors %}<div class="form-errors">{{ form.status.errors|join:", " }}</div>{% endif %}
+    </div>
+    <div class="ir2-row">
+      {% if form.issue_type %}{% include "issues/partials/_pill_field.html" with field=form.issue_type legend="Issue type" %}{% endif %}
+      {% include "issues/partials/_pill_field.html" with field=form.priority legend="Priority" tone=True %}
+    </div>
+    {% if form.notes %}
+    <div class="form-group">
+      <label class="form-label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+      {{ form.notes }}
+      {% if form.notes.errors %}<div class="form-errors">{{ form.notes.errors|join:", " }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% if form.blocks_pc_use %}
+    <div class="form-group">
+      <span class="form-label">Blocks use of {{ object.pc.pc_id }}? <span style="color:var(--red)">*</span></span>
+      {% for radio in form.blocks_pc_use %}<label style="display:flex; gap:8px; align-items:flex-start; font-size:13px; margin:5px 0; cursor:pointer">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+      {% if form.blocks_pc_use.errors %}<div class="form-errors">{{ form.blocks_pc_use.errors|join:", " }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% if form.asset %}
+    <div class="form-group">
+      <label class="form-label" for="{{ form.asset.id_for_label }}">{{ form.asset.label }}</label>
+      {{ form.asset }}
+      <span class="helptext">Link this report to the inventory item it is about (same laboratory).</span>
+      {% if form.asset.errors %}<div class="form-errors">{{ form.asset.errors|join:", " }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if form.asset and form.pc and request.user.role != "instructor" %}{# staff form; the instructor form has its own PC-driven script above #}
+    <script>
+    (function () {
+      var asset = document.getElementById('{{ form.asset.id_for_label }}');
+      var lab = asset && asset.closest('form').querySelector('[name="lab"]');
+      var pc = asset && asset.closest('form').querySelector('select[name="pc"]');
+      var needPc = {% if request.user.role == "instructor" %}true{% else %}false{% endif %};
+      if (!asset || !lab) return;
+      function sync() {
+        var labId = lab.value, pcId = pc ? pc.value : '';
+        Array.prototype.forEach.call(asset.options, function (o) {
+          if (!o.value) return;
+          var other = (labId && o.dataset.lab && o.dataset.lab !== labId) ||
+                      (pcId && o.dataset.pc !== pcId) || (needPc && !pcId);
+          o.hidden = !!other; o.disabled = !!other;
+          if (other && o.selected) asset.value = '';
+        });
+        if (needPc) asset.disabled = !pcId;
+      }
+      lab.addEventListener('change', function () { setTimeout(sync, 0); });
+      if (pc) pc.addEventListener('change', sync);
+      sync();
+    })();
+    </script>
+    {% endif %}
+
+    <div class="ir2-actions" data-modal-footer>
+      {% if form.pc and not form.assigned_technician %}
+        <p class="ir2-muted">Your report starts as Pending confirmation. The Admin or your lab's In-Charge will review it.</p>
+      {% endif %}
+      <div class="form-actions">
+        <a href="{% if object %}{% if request.user.role == 'instructor' %}{% url 'my_issue_detail' object.pk %}{% else %}{% url 'issue_detail' object.pk %}{% endif %}{% else %}{% if request.user.role == 'instructor' %}{% url 'my_issues' %}{% else %}{% url 'issues' %}{% endif %}{% endif %}" class="action-btn secondary"
+           onclick="if (this.closest('#appModalBody')) { event.preventDefault(); appModalBack('{{ return_to|escapejs }}'); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+        <button type="submit" class="action-btn primary">{% if object %}<svg class="btn-icon"><use href="#icon-save"/></svg> Save changes{% elif request.user.role == 'instructor' %}<svg class="btn-icon"><use href="#icon-send"/></svg> Send report{% else %}<svg class="btn-icon"><use href="#icon-plus"/></svg> Log issue{% endif %}</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+</div>
+
+{% if form.pc %}
+<script>
+(function () {
+  var form = document.getElementById('irPcHint') && document.getElementById('irPcHint').closest('form');
+  if (!form || form.dataset.irInit) return;
+  form.dataset.irInit = '1';
+
+  var lab = form.querySelector('[name="lab"]');  /* a <select>, or the In-Charge's locked lab (hidden input) */
+  var pc = form.querySelector('select[name="pc"]');
+  var hint = document.getElementById('irPcHint');
+  var HINT_DEFAULT = hint.textContent;
+
+  /* ---- PC dropdown follows the chosen lab ---- */
+  var all = Array.prototype.map.call(pc.options, function (o) {
+    return { v: o.value, t: o.text, lab: o.getAttribute('data-lab') };
+  });
+  var placeholder = all.filter(function (o) { return !o.v; })[0] || { v: '', t: 'No specific PC' };
+  function renderPCs() {
+    var keep = pc.value, labId = lab.value;
+    pc.innerHTML = '';
+    pc.add(new Option(placeholder.t, ''));
+    var n = 0;
+    all.forEach(function (o) {
+      if (o.v && labId && o.lab === labId) { pc.add(new Option(o.t, o.v, false, o.v === keep)); n++; }
+    });
+    pc.disabled = !labId;
+    hint.textContent = !labId ? HINT_DEFAULT : (n ? n + ' PC' + (n === 1 ? '' : 's') + ' in this lab. Leave PC empty for a general laboratory issue.' : 'No PCs are registered in this lab yet.');
+  }
+  lab.addEventListener('change', renderPCs);
+  renderPCs();
+
+  /* ---- character counters ---- */
+  function counter(input, out, fmt) {
+    if (!input || !out) return;
+    function upd() { out.textContent = fmt(input.value.length); }
+    input.addEventListener('input', upd); upd();
+  }
+  counter(form.querySelector('[name="title"]'), document.getElementById('irTitleCount'), function (n) { return n + ' / 200'; });
+  counter(form.querySelector('[name="description"]'), document.getElementById('irDescCount'), function (n) { return n + ' character' + (n === 1 ? '' : 's'); });
+
+  {% if form.assigned_technician %}
+  /* ---- Assigned to (staff form only): that lab's In-Charge(s), then Instructors ---- */
+  var who = form.querySelector('select[name="assigned_technician"]');
+  var whoHint = document.getElementById('irAssignHint');
+  if (who) {
+    var WHO_HINT = whoHint ? whoHint.textContent : '';
+    var staff = Array.prototype.map.call(who.options, function (o) {
+      return { v: o.value, t: o.text, role: o.getAttribute('data-role'), lab: o.getAttribute('data-lab') };
+    });
+    var whoPlaceholder = staff.filter(function (o) { return !o.v; })[0] || { v: '', t: 'Select who will handle this' };
+    function renderWho() {
+      var labId = lab.value, prev = who.value;
+      who.innerHTML = '';
+      who.add(new Option(whoPlaceholder.t, ''));
+      // Only the chosen lab's In-Charge(s) (first), then Instructors; the
+      // server re-checks the same rule (issues/assignment.py).
+      var order = function (o) { return o.role === 'incharge' ? 0 : 1; };
+      staff.filter(function (o) { return o.v && (o.role === 'instructor' || (o.role === 'incharge' && labId && o.lab === labId)); })
+           .sort(function (x, y) { return order(x) - order(y); })
+           .forEach(function (o) { who.add(new Option(o.t, o.v)); });
+      var valid = Array.prototype.some.call(who.options, function (x) { return x.value === prev && prev; });
+      who.value = valid ? prev : '';   // never auto-select anyone
+    }
+    lab.addEventListener('change', renderWho);
+    renderWho();
+  }
+  {% endif %}
+
+})();
+</script>
+{% endif %}
+
+{% if submitted_payload %}
+{{ submitted_payload|json_script:"submittedIssueData" }}
+<script>
+(function () {
+  var el = document.getElementById('submittedIssueData');
+  if (!el) return;
+  var data = JSON.parse(el.textContent);
+  function cleanUrl() {
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.delete('submitted');
+      window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+    } catch (e) {}
+  }
+  window.addEventListener('load', function () {
+    if (typeof compulabShowIssueSubmitted !== 'function') { cleanUrl(); return; }
+    compulabShowIssueSubmitted(data, cleanUrl);
+    cleanUrl();
+  });
+})();
+</script>
+{% endif %}
+
+{% endblock %}

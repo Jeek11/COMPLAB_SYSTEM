@@ -1,0 +1,96 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{{ action_label }} {{ pc.pc_id }}{% endblock %}
+
+{% block content %}
+{# One confirm modal per lifecycle action (labs.pc_lifecycle); opened from PC Power Status or the Edit PC modal. #}
+<div hidden data-modal-kind="confirm"></div>
+
+<div class="page-header">
+  <div>
+    <h1>{% if delete_blocked %}{{ pc.pc_id }} can't be deleted{% else %}{{ action_label }} {{ pc.pc_id }}?{% endif %}</h1>
+    <div class="sub">{{ pc.lab.name }}{% if pc.lifecycle_badge %} · <span class="pc-life-badge pc-life-{{ pc.lifecycle }}">{{ pc.lifecycle_badge }}</span>{% endif %}</div>
+  </div>
+</div>
+
+<div class="card pcl-card">
+  {% if busy %}
+    <p class="pcl-note pcl-warn" role="alert">{{ busy }}</p>
+    <div class="form-actions">
+      <a href="{% url 'pc_status' %}" class="action-btn" onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Close</a>
+    </div>
+
+  {% elif delete_blocked %}
+    <p class="pcl-sentence" role="alert">{{ pc.pc_id }} has {{ history_phrase }}, so it can't be deleted.</p>
+    {% if alternatives %}
+      <p class="pcl-help">To take it out of use and keep its history, deactivate it (temporary) or retire it (permanent) instead.</p>
+    {% else %}
+      <p class="pcl-help">Its history is kept. It is already out of use.</p>
+    {% endif %}
+    <div class="form-actions">
+      <a href="{% url 'pc_status' %}" class="action-btn" onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+      {% for alt in alternatives %}
+        <a href="{{ alt.url }}" class="action-btn{% if alt.action == 'retire' %} danger{% else %} primary{% endif %} js-modal-link">{{ alt.label }} instead</a>
+      {% endfor %}
+    </div>
+
+  {% elif error %}
+    <p class="pcl-note" role="status">{{ error }}</p>
+    <div class="form-actions">
+      <a href="{% url 'pc_status' %}" class="action-btn" onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Close</a>
+    </div>
+
+  {% else %}
+    {% if action == 'deactivate' %}
+      <p class="pcl-sentence">{{ pc.pc_id }} will be taken out of use until it is reactivated. Its {{ equipment|length }} linked equipment item{{ equipment|length|pluralize }} stay{{ equipment|length|pluralize:"s," }} linked.</p>
+      <ul class="pcl-points">
+        <li>Hidden from PC Power Status counts, cards and Live Lab Usage (shown with "Show inactive").</li>
+        <li>Can't be logged into, and doesn't count toward walk-in capacity.</li>
+      </ul>
+    {% elif action == 'retire' %}
+      <p class="pcl-sentence">{{ pc.pc_id }} will be retired permanently{% if equipment %}, and {% if equipment|length == 1 %}this item{% else %}these {{ equipment|length }} items{% endif %} will stay in {{ pc.lab.name }} with no PC{% endif %}.</p>
+    {% elif action == 'reactivate' %}
+      <p class="pcl-sentence">{{ pc.pc_id }} will be back in use and counted again.{% if pc.lifecycle == 'retired' %} Its old equipment is not re-linked: assign equipment to it in Inventory.{% endif %}</p>
+    {% else %}
+      <p class="pcl-sentence">{{ pc.pc_id }} has no history and will be permanently deleted{% if equipment %}. {% if equipment|length == 1 %}This item{% else %}These {{ equipment|length }} items{% endif %} will stay in {{ pc.lab.name }} with no PC{% endif %}.</p>
+    {% endif %}
+
+    {% if equipment and action == 'retire' or equipment and action == 'delete' %}
+      <ul class="pcl-items" aria-label="Equipment that will be unlinked">
+        {% for item in equipment %}
+          <li><strong>{{ item.name }}</strong>{% if item.asset_tag %} · {{ item.asset_tag }}{% endif %} <span class="pcl-dim">— {{ item.type_label }}, {{ item.get_condition_display }}, {{ item.get_status_display }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="pcl-help">Condition and status are not changed. Open issues stay on each item, and the allocation history records "Allocated to {{ pc.pc_id }} until today".</p>
+    {% endif %}
+
+    {% if action != 'reactivate' %}
+      <p class="pcl-help">Reservations are not changed: they book the room, and students are given a free PC when they log in.</p>
+    {% endif %}
+
+    <form method="post" action="{% url 'pc_lifecycle' pc.pk action %}">
+      {% csrf_token %}
+      {% if action != 'delete' %}
+      <div class="form-group">
+        <label class="form-label" for="pclReason">Reason <span class="pcl-dim">(optional, saved in the activity log)</span></label>
+        <input type="text" name="reason" id="pclReason" maxlength="255" class="form-control">
+      </div>
+      {% endif %}
+      <div class="form-actions">
+        <a href="{% url 'pc_status' %}" class="action-btn" onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+        <button type="submit" class="action-btn{% if action == 'reactivate' %} primary{% else %} danger{% endif %}">Confirm</button>
+      </div>
+    </form>
+  {% endif %}
+</div>
+
+<style>
+.pcl-card{ max-width:560px; }
+.pcl-sentence{ font-size:14px; line-height:1.6; margin:0 0 12px; font-weight:600; color:var(--text); }
+.pcl-help{ font-size:12.5px; line-height:1.55; margin:0 0 12px; color:var(--text-dim); }
+.pcl-note{ font-size:13px; line-height:1.6; margin:0 0 16px; }
+.pcl-warn{ padding:10px 12px; border-radius:8px; background:var(--amber-dim); border:1px solid color-mix(in srgb, var(--amber) 40%, transparent); }
+.pcl-points{ margin:0 0 12px; padding-left:18px; font-size:13px; line-height:1.6; }
+.pcl-items{ margin:0 0 10px; padding:8px 12px 8px 28px; font-size:13px; line-height:1.7; border:1px solid var(--border); border-radius:8px; max-height:200px; overflow:auto; }
+.pcl-dim{ color:var(--text-dim); font-weight:400; }
+</style>
+{% endblock %}

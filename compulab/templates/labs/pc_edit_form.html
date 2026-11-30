@@ -1,0 +1,143 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{% if object %}Edit PC{% else %}Add PC{% endif %}{% endblock %}
+{% block content %}
+
+<style>
+/* Scoped to this screen only: does not change other CompuLab modals. */
+.pc-editor-page { width: 100%; max-width: 640px; margin: 0 auto; box-sizing: border-box; }
+.pc-editor-page .pc-editor-heading {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--border, #e5e7eb);
+}
+.pc-editor-page .pc-editor-heading h1 { margin: 0 0 3px; font-size: 22px; line-height: 1.25; }
+.pc-editor-page .pc-editor-heading .sub { margin: 0; font-size: 12px; color: var(--text-dim, #667085); }
+.pc-editor-page .pc-editor-close {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 32px;
+  border: 1px solid var(--border, #e1e6ef); border-radius: 8px;
+  background: var(--surface, #fff); color: var(--text, #172033); font-size: 20px;
+  cursor: pointer;
+}
+.pc-editor-page .pc-editor-close:hover { background: var(--border-soft, #f4f6f9); }
+.pc-editor-page .pc-editor-panel {
+  width: 100%; max-width: none; box-sizing: border-box;
+  padding: 20px; border-radius: 13px;
+}
+/* The outer app modal already supplies the white panel; don't nest a second card. */
+#appModalBody .pc-editor-page .pc-editor-panel {
+  padding: 0; background: transparent; border: 0; box-shadow: none;
+}
+.pc-editor-page .pc-editor-fields {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px; row-gap: 17px;
+}
+.pc-editor-page .pc-editor-fields .form-group { min-width: 0; margin: 0; }
+.pc-editor-page .pc-editor-fields label { display: block; margin-bottom: 6px; font-weight: 600; }
+.pc-editor-page .pc-editor-fields input,
+.pc-editor-page .pc-editor-fields select { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
+.pc-editor-page .pc-editor-hint { display: block; margin-top: 5px; font-size: 11px; line-height: 1.4; color: var(--text-dim, #64748b); }
+.pc-editor-page .pc-editor-actions {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 10px; padding-top: 18px; margin-top: 18px;
+  border-top: 1px solid var(--border, #e5e7eb);
+}
+.pc-editor-page .pc-editor-actions-main { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-left: auto; }
+.pc-editor-page .pc-editor-actions .action-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.pc-editor-page .pc-editor-actions .btn-icon { width: 15px; height: 15px; }
+.pc-editor-page .pc-editor-lifecycle { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .pc-editor-page .pc-editor-panel { padding: 14px; }
+  #appModalBody .pc-editor-page .pc-editor-panel { padding: 0; }
+  .pc-editor-page .pc-editor-fields { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .pc-editor-page .pc-editor-actions { align-items: stretch; }
+  .pc-editor-page .pc-editor-actions-main { width: 100%; }
+  .pc-editor-page .pc-editor-actions-main .action-btn { flex: 1; }
+}
+</style>
+
+<div class="pc-editor-page">
+  <div class="page-header pc-editor-heading">
+    <div>
+      <h1{% if is_modal %} id="appModalTitle"{% endif %}>{% if object %}Edit PC{% else %}Add PC{% endif %}</h1>
+      {% if object %}<p class="sub">{{ object.pc_id }} · {{ object.lab.name }}{% if object.lifecycle_badge %} <span class="pc-life-badge pc-life-{{ object.lifecycle }}">{{ object.lifecycle_badge }}</span>{% endif %}</p>{% endif %}
+    </div>
+    {# modal: the header band's X is the only close control (no extra x here) #}
+  </div>
+
+  <div class="card pc-editor-panel">
+    <form method="post" novalidate id="pc-form"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: '{% if object %}Save changes?{% else %}Add this PC?{% endif %}', text: '{% if object %}Details for {{ object.pc_id|escapejs }} will be updated.{% else %}A new PC record will be added.{% endif %}', icon: 'question', confirmButtonText: '{% if object %}Yes, save{% else %}Yes, add{% endif %}', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="pc-editor-fields">
+        <div class="form-group">
+          <label class="form-label" for="{{ form.lab.id_for_label }}">Laboratory</label>
+          {{ form.lab }}
+          {% if form.lab.errors %}<div class="form-errors" id="{{ form.lab.id_for_label }}_error" role="alert">{{ form.lab.errors|join:", " }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.pc_id.id_for_label }}">PC ID</label>
+          {{ form.pc_id }}
+          {% if form.pc_id.errors %}<div class="form-errors" id="{{ form.pc_id.id_for_label }}_error" role="alert">{{ form.pc_id.errors|join:", " }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="{{ form.ip_address.id_for_label }}">IP Address <span style="color:var(--red, #dc2626);" title="Required">*</span></label>
+          {{ form.ip_address }}
+          <span class="pc-editor-hint">Used for PC connection and remote actions.</span>
+          {% if form.ip_address.errors %}<div class="form-errors" id="{{ form.ip_address.id_for_label }}_error" role="alert">{{ form.ip_address.errors|join:", " }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">Status</span>
+          {% if object %}
+            <div style="padding-top:4px">{{ object.get_status_display }}</div>
+            <span class="pc-editor-hint">Status comes from automatic network monitoring and sessions.</span>
+          {% else %}
+            <div style="padding-top:4px">Offline until the network check finds it</div>
+            <span class="pc-editor-hint">Online / In use are set automatically.</span>
+          {% endif %}
+        </div>
+      </div>
+    </form>
+
+    <div class="pc-editor-actions" data-modal-footer>
+      {% if object %}
+      {# Lifecycle (labs.pc_lifecycle): each opens its own confirm modal. #}
+      <div class="pc-editor-lifecycle" aria-label="PC lifecycle">
+        {% for b in lifecycle_actions %}
+          {% if b.enabled %}
+            <a href="{{ b.url }}" class="action-btn{% if b.action == 'delete' or b.action == 'retire' %} danger{% endif %} js-modal-link" title="{{ b.title }}" data-lifecycle="{{ b.action }}">
+              {% if b.action == 'delete' %}<svg class="btn-icon"><use href="#icon-trash"/></svg> {% endif %}{{ b.label }}
+            </a>
+          {% else %}
+            <button type="button" class="action-btn" disabled title="{{ b.title }}" data-lifecycle="{{ b.action }}">{{ b.label }}</button>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="pc-editor-actions-main">
+        {% if is_modal %}
+          {# Closing the popup leaves the PC Power Status page untouched. #}
+          <button type="button" class="action-btn" onclick="closeAppModal()">
+            <svg class="btn-icon"><use href="#icon-x"/></svg> Cancel
+          </button>
+        {% else %}
+          {# Standalone form fallback goes to PC Power Status, never Manage Labs. #}
+          <a href="{% url 'pc_status' %}" class="action-btn">
+            <svg class="btn-icon"><use href="#icon-x"/></svg> Cancel
+          </a>
+        {% endif %}
+        <button type="submit" form="pc-form" class="action-btn primary">
+          <svg class="btn-icon"><use href="{% if object %}#icon-save{% else %}#icon-plus{% endif %}"/></svg>
+          {% if object %}Save changes{% else %}Add PC{% endif %}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

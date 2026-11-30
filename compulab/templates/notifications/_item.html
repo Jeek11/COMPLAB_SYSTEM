@@ -1,0 +1,107 @@
+{% load static %}
+<div class="notif-item {% if not notif.read and notif.user_id == request.user.id %}unread{% endif %}">
+  {% if notif.user_id == request.user.id or request.user.role == 'admin' %}
+    <input type="checkbox" class="js-row-check" value="{{ notif.pk }}" style="align-self:flex-start; margin-top:2px; margin-right:2px;">
+  {% endif %}
+  <div class="notif-left">
+    <div class="notif-icon cat-{{ notif.category }}">
+      {% if notif.category == 'critical' %}
+        <svg viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 17h.01"/></svg>
+      {% elif notif.category == 'warning' %}
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      {% elif notif.category == 'success' %}
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-5"/></svg>
+      {% else %}
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      {% endif %}
+    </div>
+    <div class="notif-body">
+      {% if notif.target_url and notif.user_id == request.user.id %}
+      <form method="post" action="{% url 'open_notification' notif.pk %}" class="notif-open-form">
+        {% csrf_token %}
+        <button type="submit" class="notif-open-btn" title="Open">
+          <span class="notif-title">
+            {% if notif.pinned %}
+              <svg class="pin-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M16 3l5 5-4 4 1 6-5-4-6 6-1-1 6-6-4-5 6 1 2-6z"/>
+              </svg>
+            {% endif %}
+            <span class="notif-title-text">{{ notif.title }}</span>
+            <span class="notif-open-hint">Open &rarr;</span>
+          </span>
+          <span class="notif-message">{{ notif.message }}</span>
+        </button>
+      </form>
+      {% else %}
+      <div class="notif-title">
+        {% if notif.pinned %}
+          <svg class="pin-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M16 3l5 5-4 4 1 6-5-4-6 6-1-1 6-6-4-5 6 1 2-6z"/>
+          </svg>
+        {% endif %}
+        <span class="notif-title-text">{{ notif.title }}</span>
+      </div>
+      <div class="notif-message">{{ notif.message }}</div>
+      {% endif %}
+      {% if notif.lab %}<div class="notif-context">{{ notif.lab.name }}{% if notif.is_system_alert %} · System{% endif %}</div>{% endif %}
+    </div>
+  </div>
+  <div class="notif-meta">
+    <span class="cat-pill cat-{{ notif.category }}">{{ notif.category_label }}</span>
+    <span class="notif-time">{{ notif.created_at|timesince }} ago</span>
+    {% if notif.user_id == request.user.id or request.user.role == 'admin' %}
+    <div class="notif-menu">
+      <button type="button" class="notif-menu-btn" onclick="notifMenuToggle(this)" aria-label="Notification options">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/>
+        </svg>
+      </button>
+      <div class="notif-menu-dropdown">
+        {% if notif.user_id == request.user.id %}
+          <form method="post" action="{% url 'toggle_pin' notif.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="notif-menu-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 3l5 5-4 4 1 6-5-4-6 6-1-1 6-6-4-5 6 1 2-6z"/></svg>
+              {% if notif.pinned %}Unpin{% else %}Pin{% endif %}
+            </button>
+          </form>
+          {% if not notif.read %}
+            <form method="post" action="{% url 'mark_read' notif.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="notif-menu-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                Mark as read
+              </button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'mark_unread' notif.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="notif-menu-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>
+                Mark as unread
+              </button>
+            </form>
+          {% endif %}
+          <form method="post" action="{% url 'delete_notification' notif.pk %}"
+                onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete this notification?', text: 'This cannot be undone.', icon: 'warning', confirmButtonText: 'Yes, delete', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--red').trim()}); return false;">
+            {% csrf_token %}
+            <button type="submit" class="notif-menu-item danger">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              Delete
+            </button>
+          </form>
+        {% elif request.user.role == 'admin' %}
+          <form method="post" action="{% url 'delete_notification' notif.pk %}"
+                onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete this notification?', text: 'This cannot be undone.', icon: 'warning', confirmButtonText: 'Yes, delete', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--red').trim()}); return false;">
+            {% csrf_token %}
+            <button type="submit" class="notif-menu-item danger">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              Delete
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>

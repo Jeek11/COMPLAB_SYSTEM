@@ -1,0 +1,47 @@
+CompuLab offline LAN + fast page patch QA
+Files in source archive: 313
+Modified existing source files: 30
+New files: 2
+Python files compiled: 183
+Locally loaded vendor assets referenced: 9
+External runtime CDN/Google Fonts refs in web/agent HTML: 0
+EXCLUDES: .env, virtual environments, git, media, SQLite and dumps, logs
+NOT EXECUTED: Django manage.py check, DB queries, end-to-end LAN / Internet-offline test.
+REASON: no running MariaDB or installed Django environment in this sandbox.
+WARN: install only WhiteNoise/Waitress, not a Django version change.
+
+Modified:
+.gitignore
+requirements.txt
+.env.example
+lab_pc_agent/manual_unlock.html
+compulab/settings.py
+cloud_sync/apps.py
+labs/apps.py
+labs/views.py
+accounts/views.py
+compulab/templates/auth_base.html
+compulab/templates/base.html
+compulab/templates/dashboard/admin.html
+compulab/templates/dashboard/sidebar.html
+compulab/templates/dashboard/navbar.html
+compulab/templates/dashboard/instructor.html
+compulab/templates/dashboard/incharge.html
+compulab/templates/scheduling/roster_detail.html
+compulab/templates/scheduling/roster_list.html
+compulab/templates/scheduling/view_schedule.html
+compulab/templates/scheduling/instructor_schedule.html
+compulab/templates/labs/inventory.html
+compulab/templates/labs/pc_login.html
+compulab/templates/labs/pc_status.html
+compulab/templates/labs/pc_activity_log.html
+compulab/templates/labs/analytics.html
+compulab/templates/labs/lab_list.html
+compulab/templates/accounts/users.html
+compulab/templates/registration/_auth_card_style.html
+compulab/templates/registration/login.html
+static/vendor/README.md
+
+New:
+OFFLINE_FAST_SETUP.md
+start_compulab_fast.bat

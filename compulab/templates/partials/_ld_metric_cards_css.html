@@ -1,0 +1,52 @@
+{# Shared "ld" metric-card design: the Online PCs / In use cards of PC power status       #}
+{# (labs/pc_status.html) and the Admin dashboard. Rules copied verbatim from pc_status.html; #}
+{# the --ld-* theme variables are scoped to .ld-cards so a page doesn't need the .ld layout #}
+{# wrapper. Usage: {% include "partials/_ld_metric_cards_css.html" %}, then put the cards   #}
+{# inside an element with class "ld-cards" (pages already inside .ld get the same values).  #}
+<style>
+.ld-cards{
+  --ld-bg:var(--bg); --ld-card:var(--surface); --ld-border:var(--border);
+  --ld-text:var(--text); --ld-dim:var(--text-dim); --ld-faint:var(--text-faint);
+  --ld-purple:var(--purple); --ld-purple-tint:var(--purple-dim);
+  --ld-green:var(--green); --ld-green-tint:var(--green-dim);
+  --ld-blue:var(--blue); --ld-blue-tint:var(--blue-dim);
+  --ld-orange:var(--amber); --ld-orange-tint:var(--amber-dim);
+  --ld-red:var(--red); --ld-red-tint:var(--red-dim);
+  --ld-gold:var(--maintenance); --ld-gold-tint:var(--maintenance-dim);
+  font-family:'Inter',sans-serif; color:var(--ld-text);
+}
+.ld-card{background:var(--ld-card); border:1px solid var(--ld-border); border-radius:14px; padding:18px 20px; box-shadow:0 1px 2px rgba(0,0,0,.2); box-sizing:border-box;}
+
+.ld-metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin-bottom:20px;}
+.ld-metric{display:flex; align-items:center; gap:12px;}
+.ld-metric-icon{width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+.ld-metric-icon svg{width:20px; height:20px;}
+.ld-metric-label{font-size:12px; color:var(--ld-dim); font-weight:500;}
+.ld-metric-val{font-size:22px; font-weight:700; letter-spacing:-0.01em; margin-top:2px;}
+.ld-metric-sub{font-size:11.5px; color:var(--ld-faint); margin-top:2px;}
+.ld-metric-icon{box-shadow:0 2px 8px rgba(0,0,0,.25);}
+.ic-purple{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-purple) 30%, white) 0%, color-mix(in srgb, var(--ld-purple) 60%, white) 55%, color-mix(in srgb, var(--ld-purple) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-purple) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-purple) 55%, black 35%);}
+.ic-green{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-green) 30%, white) 0%, color-mix(in srgb, var(--ld-green) 60%, white) 55%, color-mix(in srgb, var(--ld-green) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-green) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-green) 55%, black 35%);}
+.ic-blue{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-blue) 30%, white) 0%, color-mix(in srgb, var(--ld-blue) 60%, white) 55%, color-mix(in srgb, var(--ld-blue) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-blue) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-blue) 55%, black 35%);}
+.ic-orange{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-orange) 30%, white) 0%, color-mix(in srgb, var(--ld-orange) 60%, white) 55%, color-mix(in srgb, var(--ld-orange) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-orange) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-orange) 55%, black 35%);}
+.ic-red{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-red) 30%, white) 0%, color-mix(in srgb, var(--ld-red) 60%, white) 55%, color-mix(in srgb, var(--ld-red) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-red) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-red) 55%, black 35%);}
+.ic-amber{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-orange) 30%, white) 0%, color-mix(in srgb, var(--ld-orange) 60%, white) 55%, color-mix(in srgb, var(--ld-orange) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-orange) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-orange) 55%, black 35%);}
+
+.ld-card[class*=" b-"],.ld-card[class^="b-"]{border-left-width:4px; border-left-style:solid;}
+.ld-card.b-green{border-left-color:var(--ld-green);}
+.ld-card.b-blue{border-left-color:var(--ld-blue);}
+.ld-card.b-amber{border-left-color:var(--ld-orange);}
+.ld-card.b-red{border-left-color:var(--ld-red);}
+.ld-card.b-gold{border-left-color:var(--ld-gold);}
+.ld-card.b-purple{border-left-color:var(--ld-purple);}
+
+@media (max-width:860px){
+  .ld-card{ padding:12px 14px; border-radius:12px; }
+  .ld-metrics{ grid-template-columns:repeat(2,1fr); gap:8px; }
+  .ld-metric-icon{ width:28px; height:28px; }
+  .ld-metric-icon svg{ width:14px; height:14px; }
+  .ld-metric-label{ font-size:9.5px; }
+  .ld-metric-val{ font-size:16px; }
+  .ld-metric-sub{ font-size:9px; }
+}
+</style>

@@ -1,0 +1,403 @@
+{% extends base_template|default:"base.html" %}
+{% load static %}
+{% block title %}Instructor{% endblock %}
+
+{% block content %}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="{% static 'css/accounts/attendance/pagination.css' %}">
+<style>
+/* ---------- greeting banner ---------- */
+.in-banner{
+  position:relative; overflow:hidden; isolation:isolate; border-radius:14px; padding:30px 32px;
+  margin-bottom:20px; background:#0f3d29; border:1px solid var(--border);
+}
+/* Login background photo, blended into the brand green */
+.in-banner::before{
+  content:""; position:absolute; inset:0; z-index:-2;
+  background:url("{% static 'img/login-bg.jpg' %}") center 50% / cover no-repeat;
+}
+.in-banner::after{
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(100deg, rgba(10,50,33,.97) 0%, rgba(15,61,41,.93) 34%, rgba(20,95,62,.78) 56%, rgba(27,122,77,.66) 78%, rgba(31,143,88,.55) 100%);
+}
+.in-banner-content{ position:relative; z-index:1; max-width:560px; }
+@media (max-width:640px){ .in-banner::after{ background:rgba(12,55,37,.84); } }
+.in-banner-greet{ display:flex; align-items:center; gap:10px; font-family:var(--font-display); font-size:21px; font-weight:600; color:#fff; letter-spacing:-0.01em; }
+.in-banner-wave{ font-size:22px; }
+.in-banner-role{ font-size:13px; color:rgba(255,255,255,0.88); margin-top:4px; }
+.in-banner-sub{ font-size:12.5px; color:rgba(255,255,255,0.75); margin-top:10px; font-style:italic; }
+
+/* ---------- stat cards ---------- */
+.in-metrics{display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:20px; min-width:0;}
+.in-metric{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 18px; display:flex; flex-direction:column; gap:10px; min-width:0;}
+.in-metric-top{ display:flex; align-items:flex-start; gap:12px; min-width:0; }
+.in-metric-icon{ width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.in-metric-icon svg{ width:18px; height:18px; }
+.in-metric.amber .in-metric-icon{ background:linear-gradient(160deg, color-mix(in srgb, var(--amber) 30%, white) 0%, color-mix(in srgb, var(--amber) 60%, white) 55%, color-mix(in srgb, var(--amber) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--amber) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--amber) 55%, black 35%); }
+.in-metric.blue .in-metric-icon{ background:linear-gradient(160deg, color-mix(in srgb, var(--blue) 30%, white) 0%, color-mix(in srgb, var(--blue) 60%, white) 55%, color-mix(in srgb, var(--blue) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--blue) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--blue) 55%, black 35%); }
+.in-metric.purple .in-metric-icon{ background:linear-gradient(160deg, color-mix(in srgb, var(--purple) 30%, white) 0%, color-mix(in srgb, var(--purple) 60%, white) 55%, color-mix(in srgb, var(--purple) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--purple) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--purple) 55%, black 35%); }
+.in-metric.green .in-metric-icon{ background:linear-gradient(160deg, color-mix(in srgb, var(--green) 30%, white) 0%, color-mix(in srgb, var(--green) 60%, white) 55%, color-mix(in srgb, var(--green) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--green) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--green) 55%, black 35%); }
+.in-metric.teal .in-metric-icon{ background:linear-gradient(160deg, color-mix(in srgb, #2dd4bf 30%, white) 0%, color-mix(in srgb, #2dd4bf 60%, white) 55%, color-mix(in srgb, #2dd4bf 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, #2dd4bf 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, #2dd4bf 55%, black 35%); }
+.in-metric-body{ min-width:0; }
+.in-metric-label{ font-size:12px; color:var(--text-dim); font-weight:500; }
+.in-metric-val{ font-family:var(--font-display); font-size:24px; font-weight:700; letter-spacing:-0.01em; color:var(--text); margin-top:2px; }
+.in-metric-link{ font-size:11px; color:var(--blue); text-decoration:none; font-weight:500; }
+.in-metric-link:hover{ text-decoration:underline; }
+
+/* ---------- status pills ---------- */
+.in-pill{ font-size:10.5px; font-weight:600; padding:3px 9px; border-radius:999px; flex-shrink:0; white-space:nowrap; }
+.in-pill.ongoing{ background:rgba(27,122,77,0.14); color:#1b7a4d; }
+.in-pill.upcoming{ background:var(--blue-dim,rgba(91,157,255,0.14)); color:var(--blue); }
+.in-pill.completed{ background:rgba(139,152,163,0.14); color:var(--text-dim); }
+.in-pill.approved{ background:rgba(27,122,77,0.14); color:#1b7a4d; }
+
+/* ---------- generic panel ---------- */
+.in-row2{ display:grid; grid-template-columns:1.4fr 1fr; gap:16px; align-items:stretch; min-width:0; margin-bottom:16px; }
+.in-panel{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; min-width:0; display:flex; flex-direction:column; height:100%; box-sizing:border-box;}
+.in-section-title{font-family:var(--font-display); font-size:13.5px; font-weight:600; color:var(--text); margin-bottom:4px; display:flex; align-items:center; justify-content:space-between; gap:8px;}
+.in-section-title-left{ display:flex; align-items:center; gap:8px; }
+.in-section-icon{ width:26px; height:26px; border-radius:7px; background:rgba(27,122,77,0.12); color:#1b7a4d; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.in-section-icon svg{ width:14px; height:14px; }
+.in-section-sub{ font-size:11.5px; color:var(--text-dim); margin-bottom:14px; }
+.in-action{font-size:11.5px; color:var(--blue); text-decoration:none; font-weight:500; flex-shrink:0;}
+
+/* ---------- today's classes list ---------- */
+.in-class-row{display:flex; gap:14px; padding:14px 0; border-bottom:1px solid var(--border-soft); align-items:center; min-width:0;}
+.in-class-row:last-child{border-bottom:none; padding-bottom:0;}
+.in-class-icon{ width:42px; height:42px; border-radius:10px; background:var(--green-dim,rgba(62,214,196,0.12)); color:var(--green,#3ed6c4); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.in-class-icon svg{ width:20px; height:20px; }
+.in-class-body{ flex:1; min-width:0; }
+.in-class-title{font-size:13.5px; font-weight:600; color:var(--text); overflow-wrap:anywhere;}
+.in-class-sub{font-size:11.5px; color:var(--text-dim); margin-top:2px; overflow-wrap:anywhere;}
+.in-class-actions{ display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0; }
+.in-class-actions .in-btn-outline{ padding:6px 12px; font-size:12px; white-space:nowrap; }
+.in-class-view{ font-size:11px; color:var(--blue); text-decoration:none; font-weight:500; }
+.in-class-view:hover{ text-decoration:underline; }
+
+/* ---------- outlined action buttons (mockup style — matches banner green) ---------- */
+.in-btn-outline{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding:8px 16px; border-radius:8px; border:1.5px solid #1b7a4d;
+  background:transparent; color:#1b7a4d; font-size:13px; font-weight:600;
+  text-decoration:none; cursor:pointer; transition:background-color .15s ease, color .15s ease;
+}
+.in-btn-outline:hover{ background:rgba(27,122,77,0.12); }
+.in-btn-outline.blue{ border-color:var(--blue); color:var(--blue); }
+.in-btn-outline.blue:hover{ background:var(--blue-dim,rgba(91,157,255,0.12)); }
+
+/* ---------- donut chart ---------- */
+.in-donut-wrap{ position:relative; height:190px; display:flex; align-items:center; justify-content:center; margin-bottom:16px; }
+.in-donut-center{ position:absolute; text-align:center; pointer-events:none; }
+.in-donut-num{ font-family:var(--font-display); font-size:26px; font-weight:700; color:var(--text); }
+.in-donut-label{ font-size:11px; color:var(--text-dim); margin-top:2px; }
+.in-legend{ display:flex; flex-direction:column; gap:9px; margin-bottom:16px; }
+.in-legend-row{ display:flex; align-items:center; justify-content:space-between; font-size:12.5px; color:var(--text); }
+.in-legend-left{ display:flex; align-items:center; gap:8px; }
+.in-legend-dot{ width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.in-legend-val{ color:var(--text-dim); font-family:var(--font-mono); font-size:11.5px; }
+
+/* ---------- reservation rows ---------- */
+.in-resv-pager.um-pagination.attendance-pagination{ border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; margin:14px 0 0; padding:14px 0 0; }
+.in-resv-row{display:flex; gap:14px; padding:12px 0; border-bottom:1px solid var(--border-soft); align-items:center; min-width:0;}
+.in-resv-row:last-child{border-bottom:none; padding-bottom:0;}
+.in-resv-date{ display:flex; flex-direction:column; align-items:center; justify-content:center; width:52px; height:52px; border-radius:10px; background:var(--surface-raised); border:1px solid var(--border); flex-shrink:0; }
+.in-resv-date-mon{ font-size:9.5px; font-weight:700; color:var(--green,#3ed6c4); text-transform:uppercase; letter-spacing:.03em; }
+.in-resv-date-day{ font-size:16px; font-weight:700; color:var(--text); font-family:var(--font-display); line-height:1.1; }
+.in-resv-body{ flex:1; min-width:0; }
+.in-resv-title{ font-size:13px; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
+.in-resv-sub{ font-size:11.5px; color:var(--text-dim); margin-top:2px; overflow-wrap:anywhere; }
+
+.in-empty{ display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px 10px; color:var(--text-faint); }
+.in-empty svg{ width:48px; height:48px; opacity:.5; margin-bottom:10px; }
+.in-empty-title{ font-size:13px; font-weight:600; color:var(--text-dim); }
+.in-empty-sub{ font-size:11.5px; margin-top:3px; }
+
+@media (max-width:1100px){
+  .in-metrics{ grid-template-columns:repeat(3,1fr); }
+}
+@media (max-width:960px){
+  .in-metrics{ grid-template-columns:repeat(2,1fr); }
+  .in-row2{ grid-template-columns:1fr; }
+  .in-row2-even{ grid-template-columns:1fr; }
+}
+@media (max-width:480px){
+  .in-metrics{ grid-template-columns:1fr; }
+  .in-banner{ padding:20px; }
+  .in-banner-greet{ font-size:17px; }
+  .in-class-row{ flex-wrap:wrap; }
+  .in-class-actions{ align-items:flex-start; width:100%; }
+}
+</style>
+
+<div class="in-banner">
+  <div class="in-banner-content">
+    <div class="in-banner-greet">{{ greeting }}, {{ request.user.display_name }}!</div>
+    <div class="in-banner-role">
+      You have {% if todays_sessions_count %}{{ todays_sessions_count }} class{{ todays_sessions_count|pluralize:"es" }} today{% else %}no classes today{% endif %}.
+    </div>
+    <div class="in-banner-sub">"A great teacher inspires hope, ignites curiosity, and builds a better future."</div>
+  </div>
+</div>
+
+<div class="in-metrics">
+  <div class="in-metric green">
+    <div class="in-metric-top">
+      <div class="in-metric-icon">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="17.5" cy="8.5" r="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M15.7 13.2c2.6.3 4.8 2.4 4.8 5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div class="in-metric-body">
+        <div class="in-metric-label">Classes Today</div>
+        <div class="in-metric-val">{{ todays_sessions_count }}</div>
+      </div>
+    </div>
+    <a href="{% url 'inst_schedule' %}" class="in-metric-link">View schedule →</a>
+  </div>
+  <div class="in-metric blue">
+    <div class="in-metric-top">
+      <div class="in-metric-icon">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9h18M8 3v3M16 3v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div class="in-metric-body">
+        <div class="in-metric-label">Total Classes</div>
+        <div class="in-metric-val">{{ total_classes_count }}</div>
+      </div>
+    </div>
+    <a href="{% url 'roster_list' %}" class="in-metric-link">View all →</a>
+  </div>
+  <div class="in-metric purple">
+    <div class="in-metric-top">
+      <div class="in-metric-icon">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="17.5" cy="8.5" r="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M15.7 13.2c2.6.3 4.8 2.4 4.8 5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div class="in-metric-body">
+        <div class="in-metric-label">Total Students</div>
+        <div class="in-metric-val">{{ total_students_count }}</div>
+      </div>
+    </div>
+    <a href="{% url 'roster_list' %}" class="in-metric-link">View roster →</a>
+  </div>
+  <div class="in-metric amber">
+    <div class="in-metric-top">
+      <div class="in-metric-icon">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M7 12l3 3 7-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="in-metric-body">
+        <div class="in-metric-label">Attendance Today</div>
+        <div class="in-metric-val">{{ attendance_today_count }}</div>
+      </div>
+    </div>
+    <a href="{% url 'attendance' %}" class="in-metric-link">Take attendance →</a>
+  </div>
+  <div class="in-metric teal">
+    <div class="in-metric-top">
+      <div class="in-metric-icon">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M9 2c0 3-2 4-2 8a5 5 0 0 0 10 0c0-2-1-3-1-3s-.5 2-2 2c1-3-1-5-1-7 0 2-1 3-2 3 .5-1 .5-2-2-3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="in-metric-body">
+        <div class="in-metric-label">Lab Reservations</div>
+        <div class="in-metric-val">{{ upcoming_lab_reservation_count }}</div>
+      </div>
+    </div>
+    <a href="{% url 'inst_schedule' %}" class="in-metric-link">View reservation →</a>
+  </div>
+</div>
+
+<div class="in-row2">
+  <div class="in-panel">
+    <div class="in-section-title">
+      <div class="in-section-title-left">
+        <span class="in-section-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        Today's Classes
+      </div>
+    </div>
+    {% for s in todays_classes %}
+      <div class="in-class-row">
+        <div class="in-class-icon">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <div class="in-class-body">
+          <div class="in-class-title">{{ s.subject }}</div>
+          <div class="in-class-sub">
+            {% if s.roster %}Section {{ s.roster.section }} · {% endif %}{{ s.start_time|time:"g:i A" }} – {{ s.end_time|time:"g:i A" }}
+          </div>
+          <div class="in-class-sub">{{ s.lab.name }}</div>
+        </div>
+        <div class="in-class-actions">
+          <span class="in-pill {{ s.computed_status }}">{{ s.computed_status|upper }}</span>
+          {% if s.roster %}
+            <a href="{% url 'session_attendance_mark' s.pk %}" class="in-btn-outline">Take Attendance</a>
+            <a href="{% url 'roster_detail' s.roster_id %}" class="in-class-view">View Roster</a>
+          {% else %}
+            <a href="{% url 'session_attendance_mark' s.pk %}" class="in-btn-outline">Take Attendance</a>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <div class="in-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/></svg>
+        <div class="in-empty-title">No classes today</div>
+        <div class="in-empty-sub">Enjoy the break — check your full schedule anytime.</div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="in-panel">
+    <div class="in-section-title">
+      <div class="in-section-title-left">
+        <span class="in-section-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M7 12l3 3 7-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        Today's Attendance Summary
+      </div>
+      <a href="{% url 'attendance' %}" class="in-action">View All →</a>
+    </div>
+    {% if todays_attendance_total %}
+      <div class="in-donut-wrap">
+        <canvas id="attendanceDonut"></canvas>
+        <div class="in-donut-center">
+          <div class="in-donut-num">{{ todays_attendance_total }}</div>
+          <div class="in-donut-label">Total Students</div>
+        </div>
+      </div>
+      <div class="in-legend">
+        <div class="in-legend-row">
+          <div class="in-legend-left"><span class="in-legend-dot" style="background:var(--green,#3ed6c4);"></span> Present</div>
+          <div class="in-legend-val">{{ todays_attendance_present }}</div>
+        </div>
+        <div class="in-legend-row">
+          <div class="in-legend-left"><span class="in-legend-dot" style="background:var(--warning,#ffb547);"></span> Late</div>
+          <div class="in-legend-val">{{ todays_attendance_late }}</div>
+        </div>
+        {% if todays_attendance_pending %}
+        <div class="in-legend-row">
+          <div class="in-legend-left"><span class="in-legend-dot" style="background:var(--text-dim,#9aa7b8);"></span> Not yet logged in</div>
+          <div class="in-legend-val">{{ todays_attendance_pending }}</div>
+        </div>
+        {% endif %}
+        <div class="in-legend-row">
+          <div class="in-legend-left"><span class="in-legend-dot" style="background:var(--red,#ff5d5d);"></span> Absent</div>
+          <div class="in-legend-val">{{ todays_attendance_absent }}</div>
+        </div>
+        {% if todays_attendance_upcoming_students %}
+        <div class="in-empty-sub" style="margin-top:8px;">{{ todays_attendance_upcoming_students }} student{{ todays_attendance_upcoming_students|pluralize }} in upcoming classes not counted yet.</div>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="in-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <div class="in-empty-title">No attendance data yet</div>
+        <div class="in-empty-sub">Shows once today's rostered classes start.{% if todays_attendance_upcoming_students %} {{ todays_attendance_upcoming_students }} student{{ todays_attendance_upcoming_students|pluralize }} in upcoming classes will be counted when the class begins.{% endif %}</div>
+      </div>
+    {% endif %}
+    <a href="{% url 'attendance' %}" class="in-btn-outline" style="width:100%; box-sizing:border-box; margin-top:auto;">Go to Attendance</a>
+  </div>
+</div>
+
+<div class="in-panel" id="upcoming-reservations" style="margin-bottom:16px; scroll-margin-top:100px; height:auto;">
+  <div class="in-section-title">
+    <div class="in-section-title-left">
+      <span class="in-section-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M9 2h6M10 2v6.5L4.5 18a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 8.5V2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 14h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+      Upcoming Lab Reservations
+    </div>
+    <a href="{% url 'inst_schedule' %}" class="in-action">View All →</a>
+  </div>
+  {% for s in upcoming_reservations %}
+    <div class="in-resv-row">
+      <div class="in-resv-date">
+        <div class="in-resv-date-mon">{{ s.date|date:"M" }}</div>
+        <div class="in-resv-date-day">{{ s.date|date:"d" }}</div>
+      </div>
+      <div class="in-resv-body">
+        <div class="in-resv-title">{{ s.subject }}</div>
+        <div class="in-resv-sub">{{ s.start_time|time:"g:i A" }} – {{ s.end_time|time:"g:i A" }} · {{ s.lab.name }}</div>
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex-shrink:0;">
+        <span class="in-pill approved">CONFIRMED</span>
+        <a href="{% url 'inst_schedule' %}" class="in-btn-outline blue" style="padding:5px 12px; font-size:11.5px;">View Details</a>
+      </div>
+    </div>
+  {% empty %}
+    <p class="in-empty-sub" style="text-align:center; padding:14px 0;">No upcoming reservations.</p>
+  {% endfor %}
+
+{% if upcoming_reservations.paginator.count %}
+<nav class="um-pagination attendance-pagination in-resv-pager" aria-label="Upcoming lab reservations pagination">
+  <div class="attendance-pagination__left">
+    <span class="attendance-pagination__count">Showing {{ upcoming_reservations.start_index }} to {{ upcoming_reservations.end_index }} of {{ upcoming_reservations.paginator.count }} reservations</span>
+    <form method="get" action="#upcoming-reservations" class="attendance-pagination__size-form">
+      <label for="resv-per-page" class="sr-only">Reservations per page</label>
+      <select id="resv-per-page" name="resv_per_page" class="um-per-page attendance-pagination__select" onchange="this.form.submit()">
+        <option value="5" {% if resv_per_page == 5 %}selected{% endif %}>5 per page</option>
+        <option value="10" {% if resv_per_page == 10 %}selected{% endif %}>10 per page</option>
+        <option value="25" {% if resv_per_page == 25 %}selected{% endif %}>25 per page</option>
+      </select>
+    </form>
+  </div>
+
+  <div class="um-page-btns attendance-pagination__controls">
+    {% if upcoming_reservations.has_previous %}
+      <a class="um-page-btn" href="?resv_per_page={{ resv_per_page }}&amp;resv_page=1#upcoming-reservations" title="First page" aria-label="First page">&laquo;</a>
+      <a class="um-page-btn" href="?resv_per_page={{ resv_per_page }}&amp;resv_page={{ upcoming_reservations.previous_page_number }}#upcoming-reservations" title="Previous page" aria-label="Previous page">&lsaquo;</a>
+    {% else %}
+      <span class="um-page-btn disabled" aria-disabled="true" title="First page">&laquo;</span>
+      <span class="um-page-btn disabled" aria-disabled="true" title="Previous page">&lsaquo;</span>
+    {% endif %}
+
+    {% for page_no in upcoming_reservations.paginator.page_range %}
+      {% if page_no == upcoming_reservations.number %}
+        <span class="um-page-btn active" aria-current="page" aria-label="Page {{ page_no }}">{{ page_no }}</span>
+      {% elif page_no > upcoming_reservations.number|add:'-3' and page_no < upcoming_reservations.number|add:'3' %}
+        <a class="um-page-btn" href="?resv_per_page={{ resv_per_page }}&amp;resv_page={{ page_no }}#upcoming-reservations" aria-label="Page {{ page_no }}">{{ page_no }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if upcoming_reservations.has_next %}
+      <a class="um-page-btn" href="?resv_per_page={{ resv_per_page }}&amp;resv_page={{ upcoming_reservations.next_page_number }}#upcoming-reservations" title="Next page" aria-label="Next page">&rsaquo;</a>
+      <a class="um-page-btn" href="?resv_per_page={{ resv_per_page }}&amp;resv_page={{ upcoming_reservations.paginator.num_pages }}#upcoming-reservations" title="Last page" aria-label="Last page">&raquo;</a>
+    {% else %}
+      <span class="um-page-btn disabled" aria-disabled="true" title="Next page">&rsaquo;</span>
+      <span class="um-page-btn disabled" aria-disabled="true" title="Last page">&raquo;</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}
+</div>
+
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script>
+  if (typeof Chart === 'undefined') {
+    document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"><\/script>');
+  }
+</script>
+<script>
+(function(){
+  var ctx = document.getElementById('attendanceDonut');
+  if (!ctx) return;
+  var themeVar = function (name, fallback) {
+    var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  };
+  var green = themeVar('--green', '#3ed6c4');
+  var amber = themeVar('--warning', '#ffb547');
+  var red = themeVar('--red', '#ff5d5d');
+  var grey = themeVar('--text-dim', '#9aa7b8');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Present', 'Late', 'Not yet logged in', 'Absent'],
+      datasets: [{
+        data: [{{ todays_attendance_present|default:0 }}, {{ todays_attendance_late|default:0 }}, {{ todays_attendance_pending|default:0 }}, {{ todays_attendance_absent|default:0 }}],
+        backgroundColor: [green, amber, grey, red],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '72%',
+      plugins: { legend: { display: false }, tooltip: { enabled: true } }
+    }
+  });
+})();
+</script>
+
+{% endblock %}

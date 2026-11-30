@@ -1,0 +1,27 @@
+{% comment %}
+Archive / Restore / Delete buttons for one issue (Manage issues rows and the
+staff detail modal). Needs `issue`, `can_delete` (Admin only) and optional
+`small`. Each form sends the page the user is on as `next`, so the server
+returns to the same list (filters, view and page kept; same-site only).
+Archive: resolved and not archived. Restore: archived. Delete: Admin, any status.
+{% endcomment %}
+{% if issue.archived_at %}
+  <form method="post" action="{% url 'issue_restore' issue.pk %}" style="display:inline"
+        onsubmit="event.preventDefault(); this.next.value = window.location.pathname + window.location.search; compulabConfirmSubmit(this, {title: 'Restore \u0027{{ issue.title|truncatechars:60|escapejs }}\u0027 ({{ issue.lab.name|escapejs }})?', text: 'It moves back to the Active list for all staff.', icon: 'question', confirmButtonText: 'Yes, restore'}); return false;">
+    {% csrf_token %}<input type="hidden" name="next" value="">
+    <button type="submit" class="action-btn{% if small %} small{% endif %}" aria-label="Restore {{ issue.title }}"><svg class="btn-icon"><use href="#icon-refresh"/></svg> Restore</button>
+  </form>
+{% elif issue.status == 'resolved' %}
+  <form method="post" action="{% url 'issue_archive' issue.pk %}" style="display:inline"
+        onsubmit="event.preventDefault(); this.next.value = window.location.pathname + window.location.search; compulabConfirmSubmit(this, {title: 'Archive \u0027{{ issue.title|truncatechars:60|escapejs }}\u0027 ({{ issue.lab.name|escapejs }})?', text: 'It moves to Archived for all staff. It still counts in Reporting and analytics and can be restored.', icon: 'question', confirmButtonText: 'Yes, archive'}); return false;">
+    {% csrf_token %}<input type="hidden" name="next" value="">
+    <button type="submit" class="action-btn{% if small %} small{% endif %}" aria-label="Archive {{ issue.title }}"><svg class="btn-icon"><use href="#icon-box"/></svg> Archive</button>
+  </form>
+{% endif %}
+{% if can_delete %}
+  <form method="post" action="{% url 'issue_delete' issue.pk %}" style="display:inline"
+        onsubmit="event.preventDefault(); this.next.value = window.location.pathname + window.location.search; compulabConfirmSubmit(this, {title: 'Permanently delete \u0027{{ issue.title|truncatechars:60|escapejs }}\u0027 ({{ issue.lab.name|escapejs }})?', text: 'It\u0027s removed for everyone, including the reporter, and from Reporting and analytics. This can\u0027t be undone.{% if issue.status != 'resolved' %} This issue is still {{ issue.get_status_display }}.{% endif %}', icon: 'warning', confirmButtonText: 'Yes, delete', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--red').trim()}); return false;">
+    {% csrf_token %}<input type="hidden" name="next" value="">
+    <button type="submit" class="action-btn danger{% if small %} small{% endif %}" aria-label="Delete {{ issue.title }}" title="Delete permanently"><svg class="btn-icon"><use href="#icon-trash"/></svg>{% if not small %} Delete{% endif %}</button>
+  </form>
+{% endif %}

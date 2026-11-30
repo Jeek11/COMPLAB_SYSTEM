@@ -1,0 +1,45 @@
+{% comment %}
+  Pagination for inventory lists: record range and total, rows per page
+  (10/25/50), Previous / page numbers / Next. Filters (dict f) and the page
+  size are kept in every link; changing the page size starts at page 1.
+  Use: include with page_obj=page_obj qs_no_page=qs_no_page page_sizes=page_sizes per_page=per_page page_links=page_links f=f noun="item" anchor="list-id"
+{% endcomment %}
+<style>
+  .lp-bar{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-dim); }
+  .lp-btns{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .lp-btn{ min-width:28px; height:28px; padding:0 8px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; border:1px solid var(--border); color:var(--text); font-size:12px; text-decoration:none; }
+  .lp-btn.active{ background:var(--blue); border-color:var(--blue); color:#fff; font-weight:700; }
+  .lp-btn.disabled{ opacity:.4; pointer-events:none; }
+  .lp-btn:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; }
+  .lp-gap{ border-color:transparent; color:var(--text-dim); }
+  .lp-btns{ min-width:0; }
+  @media (max-width:640px){ .lp-bar{ align-items:flex-start; } .lp-btns{ justify-content:flex-start; } }
+  .lp-size{ display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .lp-size select{ width:auto; padding:4px 8px; }
+</style>
+<div class="lp-bar">
+  <span>Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} {{ noun|default:"item" }}{{ page_obj.paginator.count|pluralize }}</span>
+  <form method="get" class="lp-size">
+    {% for key, value in f.items %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+    <label for="lpPerPage">Rows per page</label>
+    <select name="per_page" id="lpPerPage" class="form-control" onchange="this.form.submit()">
+      {% for size in page_sizes %}<option value="{{ size }}" {% if size == per_page %}selected{% endif %}>{{ size }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="action-btn">Apply</button></noscript>
+  </form>
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="lp-btns" aria-label="Result pages">
+    {% if page_obj.has_previous %}
+      <a class="lp-btn" href="?{% if qs_no_page %}{{ qs_no_page }}&amp;{% endif %}page={{ page_obj.previous_page_number }}{% if anchor %}#{{ anchor }}{% endif %}" rel="prev">Previous</a>
+    {% else %}<span class="lp-btn disabled" aria-disabled="true">Previous</span>{% endif %}
+    {% for link in page_links %}
+      {% if link.is_gap %}<span class="lp-btn lp-gap" aria-hidden="true">…</span>
+      {% elif link.is_current %}<span class="lp-btn active" aria-label="Page {{ link.number }}" aria-current="page">{{ link.number }}</span>
+      {% else %}<a class="lp-btn" href="?{% if qs_no_page %}{{ qs_no_page }}&amp;{% endif %}page={{ link.number }}{% if anchor %}#{{ anchor }}{% endif %}" aria-label="Go to page {{ link.number }}">{{ link.number }}</a>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+      <a class="lp-btn" href="?{% if qs_no_page %}{{ qs_no_page }}&amp;{% endif %}page={{ page_obj.next_page_number }}{% if anchor %}#{{ anchor }}{% endif %}" rel="next">Next</a>
+    {% else %}<span class="lp-btn disabled" aria-disabled="true">Next</span>{% endif %}
+  </nav>
+  {% endif %}
+</div>

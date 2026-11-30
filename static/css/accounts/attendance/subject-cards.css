@@ -1,0 +1,48 @@
+/* Instructor Attendance / View Attendance Logs
+   Scoped styles only; no global changes to cards or pagination. */
+
+.atl-panel { padding: 18px; }
+.atl-panel.card:hover { transform: none; border-color: var(--border); }
+
+.atl-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.atl-heading { min-width: 0; }
+.atl-title { font: 600 16px/1.35 var(--font-body, 'Inter', sans-serif); color: var(--text); }
+.atl-description { margin-top: 3px; font-size: 13px; color: var(--text-dim); }
+
+.atl-class-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+.atl-class-link {
+  display: flex; align-items: center; gap: 14px;
+  min-width: 0; width: 100%; min-height: 74px; padding: 12px 16px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text); text-decoration: none;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.atl-class-link:hover { border-color: var(--green); background: var(--surface-raised); box-shadow: 0 2px 10px rgba(15,23,42,.05); }
+.atl-class-link:focus-visible { outline: 2px solid var(--topbar-accent); outline-offset: 3px; }
+
+.atl-class-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; flex: 0 0 44px;
+  border-radius: 11px; background: var(--green-dim); color: var(--green);
+}
+.atl-class-icon svg { width: 21px; height: 21px; }
+.atl-class-body { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; min-width: 0; }
+.atl-class-line { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; min-width: 0; }
+.atl-code { display: inline-block; padding: 3px 9px; border-radius: 7px; background: var(--green-dim); color: var(--green); font-size: 12px; line-height: 1.25; font-weight: 600; }
+.atl-name { color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.atl-metadata { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; color: var(--text-dim); font-size: 12px; }
+.atl-meta-item { display: inline-flex; align-items: center; gap: 5px; white-space: normal; }
+.atl-meta-item svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.atl-arrow { width: 18px; height: 18px; flex: 0 0 18px; margin-left: auto; color: var(--text-faint); }
+.atl-class-link:hover .atl-arrow { color: var(--green); }
+.atl-empty { padding: 18px 10px; color: var(--text-dim); font-size: 13px; text-align: center; }
+
+@media (max-width: 640px) {
+  .atl-panel { padding: 14px; }
+  .atl-header { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .atl-class-link { align-items: flex-start; gap: 10px; padding: 12px; }
+  .atl-class-icon { width: 38px; height: 38px; flex-basis: 38px; }
+  .atl-class-icon svg { width: 19px; height: 19px; }
+  .atl-arrow { align-self: center; }
+  .atl-metadata { gap: 5px 10px; }
+}

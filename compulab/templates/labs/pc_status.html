@@ -1,0 +1,763 @@
+{% extends base_template|default:"base.html" %}
+{% load pc_lifecycle %}
+{% load static %}
+{% block title %}PC Power Status{% endblock %}
+
+{% block content %}
+
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<style>
+.ld{
+  --ld-bg:var(--bg); --ld-card:var(--surface); --ld-border:var(--border);
+  --ld-text:var(--text); --ld-dim:var(--text-dim); --ld-faint:var(--text-faint);
+  --ld-purple:var(--purple); --ld-purple-tint:var(--purple-dim);
+  --ld-green:var(--green); --ld-green-tint:var(--green-dim);
+  --ld-blue:var(--blue); --ld-blue-tint:var(--blue-dim);
+  --ld-orange:var(--amber); --ld-orange-tint:var(--amber-dim);
+  --ld-red:var(--red); --ld-red-tint:var(--red-dim);
+  --ld-gold:var(--maintenance); --ld-gold-tint:var(--maintenance-dim);
+  font-family:'Inter',sans-serif; background:var(--ld-bg); color:var(--ld-text);
+  margin:-20px; padding:20px; min-height:100%;
+}
+.ld h1,.ld h2,.ld h3{font-family:'Space Grotesk',sans-serif;}
+.ld a{color:var(--ld-blue); text-decoration:none;}
+.ld a:hover{text-decoration:underline;}
+.ld-card{background:var(--ld-card); border:1px solid var(--ld-border); border-radius:14px; padding:18px 20px; box-shadow:0 1px 2px rgba(0,0,0,.2); box-sizing:border-box;}
+
+.ld-metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin-bottom:20px;}
+.ld-metric{display:flex; align-items:center; gap:12px;}
+.ld-metric-icon{width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+.ld-metric-icon svg{width:20px; height:20px;}
+.ld-metric-label{font-size:12px; color:var(--ld-dim); font-weight:500;}
+.ld-metric-val{font-size:22px; font-weight:700; letter-spacing:-0.01em; margin-top:2px;}
+.ld-metric-sub{font-size:11.5px; color:var(--ld-faint); margin-top:2px;}
+.ld-metric-icon{box-shadow:0 2px 8px rgba(0,0,0,.25);}
+.ic-purple{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-purple) 30%, white) 0%, color-mix(in srgb, var(--ld-purple) 60%, white) 55%, color-mix(in srgb, var(--ld-purple) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-purple) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-purple) 55%, black 35%);}
+.ic-green{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-green) 30%, white) 0%, color-mix(in srgb, var(--ld-green) 60%, white) 55%, color-mix(in srgb, var(--ld-green) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-green) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-green) 55%, black 35%);}
+.ic-blue{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-blue) 30%, white) 0%, color-mix(in srgb, var(--ld-blue) 60%, white) 55%, color-mix(in srgb, var(--ld-blue) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-blue) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-blue) 55%, black 35%);}
+.ic-orange{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-orange) 30%, white) 0%, color-mix(in srgb, var(--ld-orange) 60%, white) 55%, color-mix(in srgb, var(--ld-orange) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-orange) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-orange) 55%, black 35%);}
+.ic-red{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-red) 30%, white) 0%, color-mix(in srgb, var(--ld-red) 60%, white) 55%, color-mix(in srgb, var(--ld-red) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-red) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-red) 55%, black 35%);}
+.ic-amber{background:linear-gradient(160deg, color-mix(in srgb, var(--ld-orange) 30%, white) 0%, color-mix(in srgb, var(--ld-orange) 60%, white) 55%, color-mix(in srgb, var(--ld-orange) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--ld-orange) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--ld-orange) 55%, black 35%);}
+
+.ld-card[class*=" b-"],.ld-card[class^="b-"]{border-left-width:4px; border-left-style:solid;}
+.ld-card.b-green{border-left-color:var(--ld-green);}
+.ld-card.b-blue{border-left-color:var(--ld-blue);}
+.ld-card.b-amber{border-left-color:var(--ld-orange);}
+.ld-card.b-red{border-left-color:var(--ld-red);}
+.ld-card.b-gold{border-left-color:var(--ld-gold);}
+.ld-card.b-purple{border-left-color:var(--ld-purple);}
+
+.ld-header-status{display:flex; align-items:center; gap:18px; font-size:12.5px; color:var(--ld-dim);}
+.ld-header-status .lu-val{color:var(--ld-text); font-weight:600;}
+.ld-auto-refresh{display:flex; align-items:center; gap:6px; color:var(--ld-green); font-weight:600;}
+.ld-auto-refresh svg{width:13px; height:13px;}
+
+.ld-btn{display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:8px; border:1px solid var(--ld-border); background:var(--ld-card); color:var(--ld-text); font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap;}
+.ld-btn.primary{background:var(--ld-blue); border-color:var(--ld-blue); color:#0a0e12; font-weight:600;}
+.ld-btn:hover{border-color:var(--ld-faint);}
+
+/* ROW OF 3 CARDS: stretch so all three match the tallest card's height,
+   and make each card a column flex box so its own content can anchor
+   top/bottom consistently regardless of how much content it has. */
+.ld-row-3{display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:16px; margin-bottom:16px; align-items:stretch;}
+.ld-row-3 > .ld-card{display:flex; flex-direction:column; height:100%;}
+/* PC List now always takes the full row width — for BOTH admin and
+   in-charge — instead of sharing space with a fixed 220px "Lab
+   Information" sidebar. The old side-by-side split meant admin (who has
+   no lab pre-selected) saw a full-width table while in-charge (whose lab
+   is always pre-selected) was permanently squeezed into a narrower
+   column. Lab Information is now shown as a compact inline strip in the
+   PC List's own header instead of a competing column, so the table's
+   width stays flexible/full for every role and filter state. */
+.ld-row-main{margin-bottom:16px;}
+.ld-lab-info-strip{display:flex; flex-wrap:wrap; gap:6px 18px; font-size:11.5px; color:var(--ld-dim); margin:-6px 0 14px;}
+.ld-lab-info-strip span b{color:var(--ld-text); font-weight:600; margin-left:4px;}
+.ld-section-title{font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--ld-text); margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;}
+.ld-section-title a{font-size:12px; font-weight:500; text-transform:none; letter-spacing:0;}
+
+/* LIVE LAB USAGE. Side by side with the other two cards the list never
+   sets the row's height (it is taken out of flow and scrolls inside the
+   card); stacked (<=1200px) it has a max height instead. */
+.lu-live{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; color:var(--ld-green); text-transform:none; letter-spacing:0; white-space:nowrap;}
+.lu-live-dot{width:7px; height:7px; border-radius:50%; background:currentColor; animation:lu-pulse 2s ease-out infinite;}
+.lu-live.is-stale{color:var(--ld-faint);}
+.lu-live.is-stale .lu-live-dot{animation:none;}
+@keyframes lu-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);} 70%,100%{box-shadow:0 0 0 6px transparent;}}
+.lu-card .ld-section-title{margin-bottom:6px;}
+.lu-scroll{position:relative; flex:1 1 0; min-height:120px; margin:0 -20px;}
+.lu-list{position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;}
+.lu-scroll.has-more::after{content:""; position:absolute; left:0; right:0; bottom:0; height:22px; pointer-events:none;
+  background:linear-gradient(to bottom, transparent, var(--ld-card));}
+.ld a.lu-row{display:block; position:relative; padding:12px 20px; color:var(--ld-text); text-decoration:none; outline:none;}
+.ld a.lu-row + a.lu-row::before{content:""; position:absolute; top:0; left:20px; right:20px; border-top:1px solid var(--ld-border);}
+.ld a.lu-row:hover{background:color-mix(in srgb, var(--ld-text) 4%, transparent); text-decoration:none;}
+.ld a.lu-row.is-current{background:color-mix(in srgb, var(--ld-blue) 8%, transparent);}
+.ld a.lu-row:focus-visible{box-shadow:inset 0 0 0 2px var(--ld-blue); border-radius:10px;}
+.lu-top{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 12px; margin-bottom:8px;}
+.lu-name{font-size:13.5px; font-weight:700;}
+.lu-count{font-size:12.5px; color:var(--ld-dim); font-variant-numeric:tabular-nums; white-space:nowrap;}
+.lu-count b{color:var(--ld-text); font-weight:700;}
+.lu-bar{display:flex; gap:2px; height:12px; border-radius:6px; overflow:hidden; background:var(--ld-bg);}
+.lu-seg{flex:0 1 0; min-width:4px; transition:flex-grow .5s ease;}
+.lu-seg[hidden]{display:none;}
+.lu-in_use{background:var(--ld-orange);}
+.lu-available{background:var(--ld-blue);}
+.lu-blocked{background:var(--ld-purple, #8b5cf6);}
+.lu-offline{background:var(--ld-red);}
+.lu-legend{display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; font-size:12px; color:var(--ld-dim); font-variant-numeric:tabular-nums;}
+.lu-key{display:inline-flex; align-items:center; gap:5px; white-space:nowrap;}
+.lu-sq{display:inline-block; width:8px; height:8px; border-radius:2px;}
+.lu-session{display:flex; align-items:flex-start; gap:7px; margin-top:8px; font-size:12px; line-height:1.45;}
+.lu-ico{width:12px; height:12px; flex-shrink:0; margin-top:2.5px; color:var(--ld-dim);}
+.lu-session[data-kind="class"] .lu-ico, .lu-session[data-kind="reservation"] .lu-ico{color:var(--ld-orange);}
+.lu-session[data-kind="idle"]{color:var(--ld-dim);}
+.lu-session-text{min-width:0; overflow-wrap:anywhere;}
+/* wrap between the " · " pieces, not inside one ("+2 not on roster" stays together) */
+.lu-session-text > span:not(.lu-sep){display:inline-block; max-width:100%;}
+.lu-muted{color:var(--ld-dim);}
+.lu-sep{color:var(--ld-faint);}
+@media (prefers-reduced-motion:reduce){ .lu-live-dot{animation:none;} .lu-seg{transition:none;} }
+@media (max-width:1200px){
+  .lu-scroll{flex:none; min-height:0;}
+  .lu-list{position:static; max-height:360px;}
+}
+@media (max-width:860px){
+  .lu-scroll{margin:0 -14px;}
+  .ld a.lu-row{padding:11px 14px;}
+  .ld a.lu-row + a.lu-row::before{left:14px; right:14px;}
+}
+@media (max-width:520px){
+  .lu-top{flex-direction:column; align-items:flex-start;}
+}
+
+/* Push the trailing "View all laboratories" link to the bottom of the
+   card so its baseline lines up with the bottom of the neighboring
+   cards even when there are few labs. */
+.ld-row-3 .ld-usage-list-footer{margin-top:auto; padding-top:12px;}
+
+.ld-donut-wrap{display:flex; align-items:center; gap:20px; flex:1;}
+.ld-donut-legend{flex:1; display:flex; flex-direction:column; gap:10px;}
+.ld-donut-legend-item{display:flex; align-items:center; gap:8px; font-size:12px;}
+.ld-donut-dot{width:9px; height:9px; border-radius:50%; flex-shrink:0;}
+.ld-donut-legend-item .lbl{flex:1; color:var(--ld-dim);}
+.ld-donut-legend-item .val{font-weight:600; color:var(--ld-text);}
+
+.ld-feed-item{display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid var(--ld-border);}
+.ld-feed-item:first-child{padding-top:0;}
+.ld-feed-item:last-child{border-bottom:none; padding-bottom:0;}
+.ld-feed-icon{width:26px; height:26px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center;}
+.ld-feed-icon svg{width:13px; height:13px;}
+.ld-feed-title{font-size:12.5px; font-weight:500; color:var(--ld-text); line-height:1.35;}
+.ld-feed-sub{font-size:11px; color:var(--ld-faint); margin-top:1px;}
+.ld-feed-time{font-size:10px; color:var(--ld-faint); white-space:nowrap; margin-left:auto; padding-top:2px;}
+
+.ld-table{width:100%; border-collapse:collapse; font-size:12.5px;}
+.ld-table th{text-align:left; padding:8px 10px; color:var(--ld-dim); font-weight:600; border-bottom:1px solid var(--ld-border); font-size:10.5px; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap;}
+.ld-table td{padding:9px 10px; border-bottom:1px solid var(--ld-border); color:var(--ld-text); white-space:nowrap;}
+.ld-table tr:hover td{background:rgba(255,255,255,0.02);}
+.ld-dot{display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px;}
+.ld-pill{font-size:10.5px; font-weight:700; padding:4px 10px; border-radius:6px; white-space:nowrap; display:inline-block;}
+.lab-closed-pill{font-size:9.5px; font-weight:700; padding:2px 7px; border-radius:5px; white-space:nowrap; display:inline-block; background:var(--ld-red); color:#fff; text-transform:uppercase; letter-spacing:.03em; vertical-align:middle;}
+.ld-pill.online{background:var(--ld-green); color:#0a0e12;}
+.ld-pill.in_use{background:var(--ld-orange); color:#0a0e12;}
+.ld-pill.offline{background:var(--ld-red); color:#fff;}
+.ld-pill.maintenance{background:var(--ld-gold); color:#0a0e12;}
+.ld-pill.issue{background:var(--ld-purple); color:#fff;}
+/* Equipment / workstation indicators: outlined, so they never read as a power status. */
+.ld-ind{font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:6px; white-space:nowrap; display:inline-block; border:1px solid currentColor; background:transparent; cursor:help;}
+.ld-ind.eq-issue{color:var(--ld-red);}
+.ld-ind.eq-maint{color:var(--ld-orange);}
+/* Missing / unavailable required component: links to the Linked equipment modal. */
+.ld-ind.eq-restrict{color:var(--ld-red); background:var(--ld-red-tint); text-decoration:none; cursor:pointer;}
+.ld-ind.eq-restrict:hover, .ld-ind.eq-restrict:focus-visible{background:var(--ld-red); color:#fff; text-decoration:none;}
+.pc-actions-cell{white-space:nowrap;}
+.pc-actions{display:inline-flex; align-items:center; gap:6px;}
+.pc-act{display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 10px; font-size:11.5px; box-sizing:border-box;}
+.pc-act svg{flex-shrink:0;}
+.pc-act-icon{width:28px; padding:0; justify-content:center;}
+.pc-act-danger{color:var(--ld-red);}
+.pc-life-actions{display:flex; margin-top:5px; gap:4px;}
+.pc-act-sm{height:22px; padding:0 7px; font-size:10.5px;}
+.pc-act[disabled]{opacity:.45; cursor:not-allowed;}
+.pc-act[hidden]{display:none;}
+/* Phase 4: automatic connectivity badge (outline) next to usage / condition */
+.ld-pill.online-conn{background:transparent; color:var(--ld-green); box-shadow:inset 0 0 0 1px var(--ld-green);}
+/* STATUS cell: the same 3-line stack on every row — 1 main state, 2 flags
+   (one row, never wraps; dashboard.js fitFlags() shows the first 2 + "+N"
+   when they don't fit), 3 muted connection detail. Other cells centre. */
+#pcTable td{vertical-align:middle;}
+.ld-table td.pc-status-cell{width:270px; min-width:270px; max-width:270px; white-space:normal;}
+.pc-status{display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0;}
+.pc-badges{display:flex; align-items:center;}
+.pc-flags{display:flex; flex-wrap:nowrap; align-items:center; gap:4px; max-width:100%; overflow:hidden;}
+.pc-flags[hidden]{display:none;}
+.pc-flags .ld-ind{flex:0 0 auto; box-sizing:border-box; max-width:170px; overflow:hidden; text-overflow:ellipsis; height:20px; line-height:18px; padding:0 7px; font-size:10px; font-weight:600; border-radius:5px; border:1px solid currentColor;}
+.pc-flags .ld-ind.eq-issue{background:var(--ld-red-tint);}
+.pc-flags .ld-ind.eq-maint{background:var(--ld-orange-tint);}
+.pc-flags .ld-ind.eq-more{color:var(--ld-dim); background:transparent; cursor:help;}
+.pc-flags .ld-ind[hidden]{display:none;}
+.pc-link{font-size:11px; line-height:1.3; color:var(--ld-dim); white-space:normal;}
+
+/* Bleed the scrollable table area out to the card's own edges so the
+   horizontal scrollbar/content reaches "hanggang gilid" instead of
+   stopping short inside the card padding. */
+.ld-table-bleed{overflow-x:auto; margin:0 -20px; padding:0 20px;}
+.ld-table-bleed .ld-table{min-width:100%;}
+
+.ld-quick-action{display:flex; align-items:center; gap:10px; padding:10px 0; font-size:13px; color:var(--ld-text); border-bottom:1px solid var(--ld-border);}
+.ld-quick-action:last-child{border-bottom:none;}
+.ld-quick-action svg{width:16px; height:16px; flex-shrink:0; color:var(--ld-dim);}
+.ld-info-row{display:flex; justify-content:space-between; font-size:12.5px; padding:8px 0; border-bottom:1px solid var(--ld-border);}
+.ld-info-row:last-child{border-bottom:none;}
+.ld-info-row span:first-child{color:var(--ld-dim);}
+.ld-info-row span:last-child{font-weight:600;}
+
+.ld-pagination{display:flex; align-items:center; justify-content:space-between; margin-top:14px; font-size:12px; color:var(--ld-dim);}
+.ld-page-btns{display:flex; gap:6px;}
+.ld-page-btn{width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:6px; border:1px solid var(--ld-border); color:var(--ld-text); font-size:12px;}
+.ld-page-btn.active{background:var(--ld-blue); border-color:var(--ld-blue); color:#0a0e12; font-weight:700;}
+html[data-theme="light"] .ld-btn.primary,
+html[data-theme="light"] .ld-pill.online,
+html[data-theme="light"] .ld-pill.in_use,
+html[data-theme="light"] .ld-page-btn.active{ color:#fff; }
+.ld-page-btn.disabled{opacity:.35; pointer-events:none;}
+
+.ld-empty{color:var(--ld-faint); font-size:13px; text-align:center; padding:24px 0;}
+
+@media (max-width:1200px) and (min-width:861px){
+  .ld-row-3{grid-template-columns:1fr;}
+}
+/* Shrink sizing on tablets; below that there's no room for 3 side-by-side
+   columns or a fixed-width donut next to its legend, so stack instead. */
+@media (max-width:860px){
+  .ld{ margin:-14px; padding:14px; }
+  .ld-card{ padding:12px 14px; border-radius:12px; }
+  .ld-table-bleed{ margin:0 -14px; padding:0 14px; }
+  .ld-metrics{ grid-template-columns:repeat(2,1fr); gap:8px; }
+  .ld-metric-icon{ width:28px; height:28px; }
+  .ld-metric-icon svg{ width:14px; height:14px; }
+  .ld-metric-label{ font-size:9.5px; }
+  .ld-metric-val{ font-size:16px; }
+  .ld-metric-sub{ font-size:9px; }
+  .ld-row-3{ grid-template-columns:1fr; gap:10px; }
+  .ld-row-main{ margin-bottom:8px; }
+  .ld-lab-info-strip{ gap:4px 14px; margin-top:-2px; margin-bottom:12px; }
+  .ld-donut-wrap{ flex-direction:column; align-items:stretch; }
+  .ld-section-title{ font-size:11px; }
+  .ld-table{ font-size:10.5px; }
+}
+.pc-inactive-toggle{font-size:12px; color:var(--ld-dim); text-decoration:none; white-space:nowrap;}
+.pc-inactive-toggle:hover{color:var(--ld-text);}
+.pc-bulk-sep{width:1px; align-self:stretch; background:var(--ld-border); margin:0 2px;}
+.pc-selectall{display:inline-flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; margin:0 0 10px; user-select:none;}
+.pc-selectall input{width:16px; height:16px; cursor:pointer;}
+#pcTable:not(.sel-active) .pc-select-col{display:none;}
+</style>
+
+<div class="ld">
+
+  <div class="page-header" style="margin-bottom:18px;">
+    <div>
+      <h1 style="font-size:20px; font-weight:600; margin:0;">PC Power Status</h1>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+        <form method="post" action="{% url 'pc_status_refresh' %}" id="pcStatusRefreshForm"
+              onsubmit="event.preventDefault(); confirmAndCheckPcStatusNow(this); return false;">
+          {% csrf_token %}
+          <button type="submit" class="ld-btn primary" id="pcStatusRefreshBtn">Check now</button>
+        </form>
+    </div>
+  </div>
+
+  {% if no_lab_assigned %}
+  <div class="ld-card ld-no-lab" role="status" style="margin-bottom:16px;">
+    <strong>No laboratory assigned.</strong>
+    <span style="color:var(--ld-dim);">PC power status shows only the laboratory assigned to your account. Contact the Admin to be assigned to one.</span>
+  </div>
+  {% endif %}
+
+  <div class="ld-metrics">
+    <div class="ld-card ld-metric b-green">
+      <div class="ld-metric-icon ic-green">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4" width="19" height="12" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M9 20h6M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="ld-metric-label">Online PCs</div>
+        <div class="ld-metric-val" data-summary="online">{{ online_pcs_count }}</div>
+        <div class="ld-metric-sub"><span data-summary-pct="online">{{ online_pcs_pct }}</span>% of total</div>
+      </div>
+    </div>
+    <div class="ld-card ld-metric b-blue">
+      <div class="ld-metric-icon ic-blue">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 8.5a5 5 0 1 0 7 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="ld-metric-label">Available</div>
+        <div class="ld-metric-val" data-summary="available">{{ available_count }}</div>
+        <div class="ld-metric-sub"><span data-summary-pct="available">{{ available_pct }}</span>% of total</div>
+        <div class="ld-metric-sub ld-blocked-line"{% if not blocked_count %} hidden{% endif %}><span data-summary="blocked">{{ blocked_count }}</span> blocked</div>
+      </div>
+    </div>
+    <div class="ld-card ld-metric b-amber">
+      <div class="ld-metric-icon ic-amber">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c0-3.3 3.6-6 8-6s8 2.7 8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="ld-metric-label">In Use</div>
+        <div class="ld-metric-val" data-summary="in_use">{{ in_use_count }}</div>
+        <div class="ld-metric-sub"><span data-summary-pct="in_use">{{ in_use_pct }}</span>% of total</div>
+      </div>
+    </div>
+    <div class="ld-card ld-metric b-red">
+      <div class="ld-metric-icon ic-red">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 8.5a5 5 0 1 0 7 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="ld-metric-label">Offline</div>
+        <div class="ld-metric-val" data-summary="offline">{{ offline_count }}</div>
+        <div class="ld-metric-sub"><span data-summary-pct="offline">{{ offline_pct }}</span>% of total</div>
+      </div>
+    </div>
+  </div>
+
+
+  {% if day_mode %}
+
+    {% for entry in labs_usage %}
+      <div class="ld-card" style="margin-bottom:16px;">
+        <div class="ld-section-title">{{ entry.lab.name }}<span style="color:var(--ld-dim); font-weight:500; text-transform:none;">{{ entry.logs|length }} check-in{{ entry.logs|length|pluralize }}</span></div>
+        <div class="ld-table-bleed">
+        <table class="ld-table">
+          <thead><tr><th>PC ID</th><th>Used by</th><th>ID number</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for log in entry.logs %}
+              <tr>
+                <td>{{ log.pc.pc_id }}{{ log.pc|pc_badge }}</td>
+                <td>{{ log.actor_display }}</td>
+                <td>{{ log.target_identifier }}</td>
+                <td>{{ log.created_at|date:"M d, Y H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </div>
+    {% empty %}
+      <div class="ld-card"><p class="ld-empty">No PCs were used on {{ selected_day }}{% if selected_lab %} for this lab{% endif %}.</p></div>
+    {% endfor %}
+
+  {% else %}
+
+  <div class="ld-row-3">
+    <div class="ld-card lu-card">
+      {# Live Lab Usage (labs.live_usage): same counting rules as the cards and the donut; dashboard.js updates it in place. #}
+      <div class="ld-section-title">Live Lab Usage
+        <span class="lu-live" id="luLive" data-refresh-seconds="{{ live_refresh_seconds }}" title="Updates every {{ live_refresh_seconds }} seconds without reloading the page"><span class="lu-live-dot" aria-hidden="true"></span>Live · {{ live_refresh_seconds }}s</span>
+      </div>
+      <div class="lu-scroll" id="luScroll">
+        <div class="lu-list" id="luList">
+        {% for entry in lab_usage %}
+          <a class="lu-row{% if entry.lab_id|stringformat:'s' == selected_lab %} is-current{% endif %}" data-usage-lab-id="{{ entry.lab_id }}"
+             href="{% url 'pc_status' %}?lab={{ entry.lab_id }}{% if show_inactive %}&inactive=1{% endif %}#pc-list"
+             title="Show {{ entry.name }} in the PC List"{% if entry.lab_id|stringformat:'s' == selected_lab %} aria-current="true"{% endif %}>
+            <span class="lu-top">
+              <span class="lu-name">{{ entry.name }}</span>
+              <span class="lu-count"><b data-lu="ratio">{{ entry.in_use }} / {{ entry.total }}</b> in use · <span data-lu="pct">{{ entry.pct }}</span>%</span>
+            </span>
+            <span class="lu-bar" aria-hidden="true">{% for seg in entry.segments %}<span class="lu-seg lu-{{ seg.key }}" data-seg="{{ seg.key }}" style="flex-grow:{{ seg.count }}" title="{{ seg.count }} {{ seg.label }}"{% if not seg.count %} hidden{% endif %}></span>{% endfor %}</span>
+            <span class="lu-legend">{% for seg in entry.segments %}<span class="lu-key"><i class="lu-sq lu-{{ seg.key }}" aria-hidden="true"></i><span data-lu-count="{{ seg.key }}">{{ seg.count }}</span> {{ seg.label }}</span>{% endfor %}</span>
+            <span class="lu-session" data-lu="session" data-kind="{{ entry.session.kind }}" data-text="{{ entry.session.text }}">{% include "labs/partials/live_usage_session.html" with s=entry.session %}</span>
+          </a>
+        {% empty %}
+          <p class="ld-empty">No labs set up yet.</p>
+        {% endfor %}
+        </div>
+      </div>
+      {% if request.user.role == 'admin' %}{# Manage Labs is admin-only #}
+      <div class="ld-usage-list-footer"><a href="{% url 'lab_list' %}">View all laboratories →</a></div>
+      {% endif %}
+    </div>
+
+    <div class="ld-card">
+      <div class="ld-section-title">PC Status Distribution</div>
+      <div class="ld-donut-wrap">
+        <div style="width:110px; height:110px; flex-shrink:0;"><canvas id="statusDonut"></canvas></div>
+        <div class="ld-donut-legend">
+          <div class="ld-donut-legend-item"><span class="ld-donut-dot" style="background:var(--ld-orange)"></span><span class="lbl">In Use</span><span class="val" data-legend="in_use">{{ in_use_pct }}% ({{ in_use_count }})</span></div>
+          <div class="ld-donut-legend-item"><span class="ld-donut-dot" style="background:var(--ld-blue)"></span><span class="lbl">Available</span><span class="val" data-legend="available">{{ available_pct }}% ({{ available_count }})</span></div>
+          <div class="ld-donut-legend-item"><span class="ld-donut-dot" style="background:var(--ld-purple, #8b5cf6)"></span><span class="lbl">Blocked</span><span class="val" data-legend="blocked">{{ blocked_pct }}% ({{ blocked_count }})</span></div>
+          <div class="ld-donut-legend-item"><span class="ld-donut-dot" style="background:var(--ld-red)"></span><span class="lbl">Offline</span><span class="val" data-legend="offline">{{ offline_pct }}% ({{ offline_count }})</span></div>
+        </div>
+      </div>
+    </div>
+
+     <div class="ld-card">
+        <div class="ld-section-title">Quick Actions</div>
+        <div>
+          <a href="#" class="ld-quick-action" onclick="event.preventDefault(); confirmAndCheckPcStatusNow(document.getElementById('pcStatusRefreshForm'));">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Check All PCs
+          </a>
+          <a href="{% url 'pc_activity_log' %}" class="ld-quick-action">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9h18" stroke="currentColor" stroke-width="1.8"/></svg>
+            View Activity Log
+          </a>
+          <a href="{% url 'pc_status_export' %}?lab={{ selected_lab }}&status={{ selected_status }}&q={{ search_query }}{% if show_inactive %}&inactive=1{% endif %}&format=pdf" class="ld-quick-action">
+            <svg viewBox="0 0 24 24"><use href="#icon-pdf-doc"/></svg>
+            Export Report (PDF)
+          </a>
+          <a href="{% url 'pc_status_export' %}?lab={{ selected_lab }}&status={{ selected_status }}&q={{ search_query }}{% if show_inactive %}&inactive=1{% endif %}&format=excel" class="ld-quick-action">
+            <svg viewBox="0 0 24 24"><use href="#icon-excel-doc"/></svg>
+            Export Report (Excel)
+          </a>
+        </div>
+        <div style="margin-top:8px; font-size:11px; color:var(--ld-faint); line-height:1.5;">
+        </div>
+      </div>
+  </div>
+
+  <div class="ld-row-main">
+    <div class="ld-card" id="pc-list">
+      <div class="ld-section-title">
+        PC List{% if selected_lab_obj %} — {{ selected_lab_obj.name }}{% endif %}
+        <span style="display:inline-flex; align-items:center; gap:12px; color:var(--ld-dim); font-weight:500; text-transform:none;">
+          {# Inactive / Retired PCs (labs.pc_lifecycle) are never counted; this only shows them in the list. #}
+          <a href="?{% if not show_inactive %}inactive=1&{% endif %}lab={{ selected_lab|urlencode }}&status={{ selected_status|urlencode }}&q={{ search_query|urlencode }}"
+             class="pc-inactive-toggle" role="switch" aria-checked="{% if show_inactive %}true{% else %}false{% endif %}"
+             title="Deactivated and retired PCs are not counted anywhere on this page">
+            <input type="checkbox" tabindex="-1" aria-hidden="true" {% if show_inactive %}checked{% endif %} style="pointer-events:none; vertical-align:-2px;">
+            Show inactive{% if inactive_pc_count %} ({{ inactive_pc_count }}){% endif %}
+          </a>
+          <span>{{ total_filtered }} PC{{ total_filtered|pluralize }}</span>
+        </span>
+      </div>
+      {% if card_filter_label %}
+        <p class="pc-card-filter" role="status" style="margin:0 0 10px; font-size:12.5px; color:var(--ld-dim);">
+          Showing: <strong>{{ card_filter_label }}</strong>{% if selected_status == 'restricted' %} &middot; open a PC&rsquo;s linked equipment to see why it is restricted{% endif %}
+          &middot; <a href="{% url 'pc_status' %}">Show all PCs</a>
+        </p>
+      {% endif %}
+      {% if selected_lab_obj %}
+        <div class="ld-lab-info-strip">
+          <span>Laboratory<b>{{ selected_lab_obj.name }}</b></span>
+          <span>Total Computers<b>{{ selected_lab_total_pcs }}</b></span>
+          <span>Location<b>{{ selected_lab_obj.location|default:"—" }}</b></span>
+        </div>
+      {% endif %}
+      {% if page_obj.object_list %}
+        <label class="pc-selectall"><input type="checkbox" id="selectAllPCs" onclick="toggleAllPCs(this)"> Select all</label>
+        <div id="bulkPowerBar" style="display:none; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <span id="bulkSelectedCount" style="font-size:12px; color:var(--ld-dim);">0 selected</span>
+          <button type="button" class="ld-btn" onclick="submitBulkPower('lock')">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" style="vertical-align:-2px; margin-right:3px;"><use href="#icon-lock"/></svg> Lock Selected
+          </button>
+          <button type="button" class="ld-btn" onclick="submitBulkPower('restart')">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" style="vertical-align:-2px; margin-right:3px;"><use href="#icon-refresh"/></svg> Restart Selected
+          </button>
+          <button type="button" class="ld-btn" style="color:var(--ld-red);" onclick="submitBulkPower('shutdown')">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" style="vertical-align:-2px; margin-right:3px;"><use href="#icon-power"/></svg> Shutdown Selected
+          </button>
+          <span class="pc-bulk-sep" aria-hidden="true"></span>
+          <button type="button" class="ld-btn" onclick="submitBulkLifecycle('deactivate')">Deactivate Selected</button>
+          <button type="button" class="ld-btn" onclick="submitBulkLifecycle('reactivate')">Reactivate Selected</button>
+          <button type="button" class="ld-btn" style="color:var(--ld-red);" onclick="submitBulkLifecycle('retire')">Retire Selected</button>
+          <button type="button" class="ld-btn" style="color:var(--ld-red);" onclick="submitBulkLifecycle('delete')">Delete Selected</button>
+        </div>
+        <form method="post" action="{% url 'pc_bulk_lifecycle' %}" id="bulkLifecycleForm">
+          {% csrf_token %}
+          <input type="hidden" name="action" id="bulkLifecycleAction" value="">
+          <input type="hidden" name="pc_ids" id="bulkLifecycleIds" value="">
+          <input type="hidden" name="inactive" value="{% if show_inactive %}1{% endif %}">
+        </form>
+        <form method="post" action="{% url 'pc_bulk_power_action' %}" id="bulkPowerForm">
+          {% csrf_token %}
+          <input type="hidden" name="action" id="bulkActionField" value="">
+          <input type="hidden" name="pc_ids" id="bulkPcIdsField" value="">
+        </form>
+        <div class="ld-table-bleed">
+        <table class="ld-table" id="pcTable">
+          <thead>
+            <tr>
+              <th class="pc-select-col"></th>
+              <th>PC ID</th><th>Laboratory</th><th>Status</th><th>Current User</th>
+              <th>Reservation Type</th><th>Login Time</th><th>Duration</th><th>Last Active</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pc in page_obj.object_list %}
+              <tr data-pc="{{ pc.pc_id }}">
+                <td class="pc-select-col"><input type="checkbox" class="pc-select-checkbox" value="{{ pc.pk }}" onchange="updateBulkCount()"></td>
+                <td>{{ pc.pc_id }}{% if pc.lifecycle_badge %} <span class="pc-life-badge pc-life-{{ pc.lifecycle }}" title="{% if pc.lifecycle == 'retired' %}Retired: permanently out of use{% else %}Deactivated: temporarily out of use{% endif %}{% if pc.lifecycle_reason %} — {{ pc.lifecycle_reason }}{% endif %}">{{ pc.lifecycle_badge }}</span>{% endif %}</td>
+                <td>{{ pc.lab.name }}{% if pc.lab_id in closed_lab_ids %} <span class="lab-closed-pill" title="{{ pc.lab.schedule_label }} — closed right now">Closed</span>{% endif %}</td>
+                <td class="pc-status-cell"><div class="pc-status">{% if pc.lifecycle == 'retired' %}{# Retired: no automatic status (no data-role hooks, so dashboard.js leaves it alone) #}<span class="pc-life-badge pc-life-retired" title="Retired: permanently out of use">Retired</span>{% else %}{% include "labs/partials/pc_power_badges.html" with pc=pc %}
+                  {% if pc.connectivity %}<div data-role="pc-link" class="pc-link pc-link-{{ pc.connectivity.code }}" title="{{ pc.connectivity.detail }}">{{ pc.connectivity.label|cut:"PC offline · "|capfirst }}{% if pc.connectivity.edge == 'unavailable' %} · edge unavailable{% elif pc.connectivity.cloud == 'unavailable' %} · cloud unavailable{% endif %}</div>{% endif %}{% endif %}</div></td>
+                <td data-role="current-user">{% if pc.current_user %}{{ pc.current_user.display_name }}{% elif pc.current_guest_name %}{{ pc.current_guest_name }} <span class="helptext">(Guest)</span>{% else %}—{% endif %}</td>
+                <td>{{ pc.reservation_type_label|default:"—" }}</td>
+                <td>{% if pc.login_time %}{{ pc.login_time|time:"g:i A" }}{% else %}—{% endif %}</td>
+                <td>{% if pc.login_time %}{{ pc.login_time|timesince }}{% else %}—{% endif %}</td>
+                <td>{{ pc.last_active|timesince|default:"—" }}{% if pc.last_active %} ago{% endif %}</td>
+                <td class="pc-actions-cell">
+                  <div class="pc-actions">
+                    <a href="{% url 'pc_activity_log' %}?detail_pc={{ pc.pk }}" class="ld-btn pc-act" title="View this PC's activity log">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-eye"/></svg> View
+                    </a>
+                    {% if request.user.role == 'admin' %}
+                      <a href="{% url 'pc_edit' pc.pk %}" class="ld-btn pc-act js-modal-link" title="Edit this PC's name, lab and IP address">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-edit"/></svg> Edit
+                      </a>
+                    {% endif %}
+                    <a href="{% url 'pc_linked_equipment' pc.pk %}" class="ld-btn pc-act pc-act-icon js-modal-link"
+                       title="View linked equipment: every item assigned to {{ pc.pc_id }} with its condition, status, open issues and active maintenance"
+                       aria-label="View linked equipment of {{ pc.pc_id }}">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M17 9h.01M7 9h6"/></svg>
+                    </a>
+                    {# Existing Force Release: shown only for a confirmed stuck session (labs.network.stuck_session_reason); #}
+                    {# dashboard.js toggles it on refresh and the action re-validates on submit. #}
+                    <a href="{% url 'pc_force_release' pc.pk %}" class="ld-btn pc-act pc-act-danger js-modal-link" data-role="force-release"
+                       title="Force release: clear this PC's confirmed stuck session (server-side only)"{% if not pc.stuck_reason %} hidden{% endif %}>
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#icon-unlock"/></svg> Force Release
+                    </a>
+                  </div>
+                  <div class="pc-actions pc-life-actions" aria-label="Lifecycle of {{ pc.pc_id }}">
+                    {# Lifecycle (labs.pc_lifecycle): Admin any lab, In-Charge own lab (re-checked on the server). #}
+                    {% for b in pc.lifecycle_buttons %}
+                      {% if b.enabled %}
+                        <a href="{{ b.url }}" class="ld-btn pc-act pc-act-sm js-modal-link{% if b.action == 'retire' or b.action == 'delete' %} pc-act-danger{% endif %}" title="{{ b.title }}" data-lifecycle="{{ b.action }}">{{ b.label }}</a>
+                      {% else %}
+                        <button type="button" class="ld-btn pc-act pc-act-sm" disabled title="{{ b.title }}" data-lifecycle="{{ b.action }}">{{ b.label }}</button>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <div class="ld-pagination">
+          <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ total_filtered }} PCs</span>
+          <div class="ld-page-btns">
+            {% if page_obj.has_previous %}
+              <a class="ld-page-btn" href="?{{ request.GET.urlencode }}&page=1">&laquo;</a>
+              <a class="ld-page-btn" href="?{{ request.GET.urlencode }}&page={{ page_obj.previous_page_number }}">&lsaquo;</a>
+            {% else %}
+              <span class="ld-page-btn disabled">&laquo;</span>
+              <span class="ld-page-btn disabled">&lsaquo;</span>
+            {% endif %}
+            {% for num in page_obj.paginator.page_range %}
+              {% if num == page_obj.number %}
+                <span class="ld-page-btn active">{{ num }}</span>
+              {% elif num > page_obj.number|add:"-3" and num < page_obj.number|add:"3" %}
+                <a class="ld-page-btn" href="?{{ request.GET.urlencode }}&page={{ num }}">{{ num }}</a>
+              {% endif %}
+            {% endfor %}
+            {% if page_obj.has_next %}
+              <a class="ld-page-btn" href="?{{ request.GET.urlencode }}&page={{ page_obj.next_page_number }}">&rsaquo;</a>
+              <a class="ld-page-btn" href="?{{ request.GET.urlencode }}&page={{ page_obj.paginator.num_pages }}">&raquo;</a>
+            {% else %}
+              <span class="ld-page-btn disabled">&rsaquo;</span>
+              <span class="ld-page-btn disabled">&raquo;</span>
+            {% endif %}
+          </div>
+        </div>
+      {% else %}
+        <p class="ld-empty">No PCs to display.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% endif %}
+
+</div>
+
+<script>
+(function () {
+  {% if not day_mode %}
+  // Pull colors from the live theme tokens (not hardcoded hex) so the
+  // chart matches whichever theme — light or dark — is active.
+  var themeVar = function (name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  };
+  Chart.defaults.font.family = 'Inter, sans-serif';
+  Chart.defaults.color = themeVar('--text-dim');
+  window.pcStatusDonut = new Chart(document.getElementById('statusDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['In Use', 'Available', 'Blocked', 'Offline'],
+      datasets: [{
+        data: [{{ in_use_count }}, {{ available_count }}, {{ blocked_count }}, {{ offline_count }}],
+        backgroundColor: [themeVar('--amber'), themeVar('--blue'), themeVar('--purple') || '#8b5cf6', themeVar('--red')],
+        borderWidth: 0,
+      }]
+    },
+    options: { cutout: '68%', plugins: { legend: { display: false }, tooltip: { enabled: true } }, responsive: true, maintainAspectRatio: false }
+  });
+  {% endif %}
+})();
+
+// Manual "Check now" — pings every PC right away over AJAX (no page
+// navigation), then re-pulls the live snapshot via refreshPcStatuses()
+// (see dashboard.js) so every row on screen — not just whatever the
+// background poller has caught up to yet — reflects the full check.
+// Because this never navigates, the page's scroll position is left
+// exactly where the user was.
+function confirmAndCheckPcStatusNow(form) {
+  var doCheck = function () {
+    var btn = document.getElementById('pcStatusRefreshBtn');
+    var originalLabel = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+
+    var formData = new FormData(form);
+    fetch(form.action, {
+      method: 'POST',
+      body: formData,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (typeof refreshPcStatuses === 'function') refreshPcStatuses();
+        if (typeof Swal !== 'undefined') {
+          var theme = compulabSwalTheme();
+          Swal.fire({
+            toast: true, position: 'top-end',
+            icon: data.level || 'success',
+            title: data.message || 'Check complete.',
+            showConfirmButton: false, timer: 4000, timerProgressBar: true,
+            background: theme.background, color: theme.color,
+          });
+        }
+      })
+      .catch(function () {
+        if (typeof Swal !== 'undefined') {
+          var theme = compulabSwalTheme();
+          Swal.fire({
+            toast: true, position: 'top-end', icon: 'error',
+            title: 'Could not check PC status right now — please try again.',
+            showConfirmButton: false, timer: 4000, timerProgressBar: true,
+            background: theme.background, color: theme.color,
+          });
+        }
+      })
+      .finally(function () {
+        if (btn) { btn.disabled = false; btn.textContent = originalLabel; }
+      });
+  };
+
+  if (typeof Swal === 'undefined') {
+    if (confirm('Check all PC status now? This will ping every PC across all labs right away — it may take a few seconds.')) doCheck();
+    return;
+  }
+  var theme = compulabSwalTheme();
+  Swal.fire({
+    title: 'Check all PC status now?',
+    text: 'This will ping every PC across all labs right away — it may take a few seconds.',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, check now',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: themeVarSafe('--green'),
+    background: theme.background, color: theme.color,
+  }).then(function (result) {
+    if (result.isConfirmed) doCheck();
+  });
+}
+
+function themeVarSafe(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// ---- Bulk power actions (Lock / Restart / Shutdown Selected) ----
+function getSelectedPcIds() {
+  return Array.from(document.querySelectorAll('.pc-select-checkbox:checked')).map(function (cb) { return cb.value; });
+}
+
+function updateBulkCount() {
+  var n = getSelectedPcIds().length;
+  var el = document.getElementById('bulkSelectedCount');
+  if (el) el.textContent = n + ' selected';
+  var bar = document.getElementById('bulkPowerBar');
+  var table = document.getElementById('pcTable');
+  var master = document.getElementById('selectAllPCs');
+  var all = document.querySelectorAll('.pc-select-checkbox').length;
+  // Nothing selected any more -> hide the checkboxes and the action bar again.
+  if (n === 0 && table) table.classList.remove('sel-active');
+  if (bar) bar.style.display = n > 0 ? 'flex' : 'none';
+  if (master) {
+    master.checked = all > 0 && n === all;
+    master.indeterminate = n > 0 && n < all;
+  }
+}
+
+// The row checkboxes stay hidden until "Select all" is ticked; then every
+// PC is checked and the boxes appear so individual PCs can be unticked.
+function toggleAllPCs(master) {
+  var table = document.getElementById('pcTable');
+  if (table) table.classList.toggle('sel-active', master.checked);
+  document.querySelectorAll('.pc-select-checkbox').forEach(function (cb) { cb.checked = master.checked; });
+  updateBulkCount();
+}
+
+function submitBulkPower(action) {
+  var ids = getSelectedPcIds();
+  if (ids.length === 0) {
+    Swal.fire({
+      title: 'No PCs selected',
+      text: 'Tick Select all first, then choose the PCs you want.',
+      icon: 'info',
+      background: (typeof theme !== 'undefined' ? theme.background : undefined),
+      color: (typeof theme !== 'undefined' ? theme.color : undefined),
+    });
+    return;
+  }
+  var verbLabel = action === 'lock' ? 'Lock' : (action === 'restart' ? 'Restart' : 'Shut down');
+  var extra = action === 'lock' ? '' : ' They will ' + verbLabel.toLowerCase() + ' in about 30 seconds.';
+  Swal.fire({
+    title: verbLabel + ' ' + ids.length + ' PC' + (ids.length === 1 ? '' : 's') + '?',
+    text: 'Anyone currently using them will lose unsaved work.' + extra,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, ' + verbLabel.toLowerCase(),
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: themeVarSafe('--ld-red') || '#d33',
+    background: (typeof theme !== 'undefined' ? theme.background : undefined),
+    color: (typeof theme !== 'undefined' ? theme.color : undefined),
+  }).then(function (result) {
+    if (!result.isConfirmed) return;
+    document.getElementById('bulkActionField').value = action;
+    document.getElementById('bulkPcIdsField').value = ids.join(',');
+    document.getElementById('bulkPowerForm').submit();
+  });
+}
+</script>
+
+<script>
+function submitBulkLifecycle(action) {
+  var ids = getSelectedPcIds();
+  if (ids.length === 0) { submitBulkPower(action); return; }   // same "No PCs selected" message
+  var verb = {deactivate: 'Deactivate', reactivate: 'Reactivate', retire: 'Retire', 'delete': 'Delete'}[action];
+  var what = {
+    deactivate: "They will be hidden from counts and can't be used until reactivated. Equipment stays linked.",
+    reactivate: 'They will be counted and usable again. Retired PCs do not get their old equipment back.',
+    retire: 'All equipment linked to them stays in the same lab with no PC (condition and status unchanged).',
+    'delete': 'Only PCs with no history are deleted; their equipment stays in the lab with no PC.'
+  }[action];
+  Swal.fire({
+    title: verb + ' ' + ids.length + ' PC' + (ids.length === 1 ? '' : 's') + '?',
+    text: what + ' PCs in use or not allowed are skipped, with the reason. Reservations are not changed.',
+    icon: action === 'reactivate' ? 'question' : 'warning',
+    showCancelButton: true, confirmButtonText: 'Confirm', cancelButtonText: 'Cancel',
+    confirmButtonColor: action === 'reactivate' ? undefined : (themeVarSafe('--ld-red') || '#d33'),
+    background: (typeof theme !== 'undefined' ? theme.background : undefined),
+    color: (typeof theme !== 'undefined' ? theme.color : undefined),
+  }).then(function (result) {
+    if (!result.isConfirmed) return;
+    document.getElementById('bulkLifecycleAction').value = action;
+    document.getElementById('bulkLifecycleIds').value = ids.join(',');
+    document.getElementById('bulkLifecycleForm').submit();
+  });
+}
+</script>
+
+<script src="{% static 'js/dashboard.js' %}?v=live-usage-1"></script>
+
+{% endblock %}

@@ -1,0 +1,448 @@
+{% extends "auth_base.html" %}
+{% load static %}
+
+{% block title %}Login{% endblock %}
+
+{% block content %}
+{% comment %}
+Staff login card with two modes on the same page:
+  signin  navy sign-in form left, teal DTC branding right (diagonal divider)
+  reset   the teal band slides left with its divider; the navy reset form
+          shows on the right
+The teal band is one diagonal shape that only translates (no flip/skew), so
+the logo and text stay upright. ~350 ms; a fade on phones; no motion with
+prefers-reduced-motion.
+
+Forms are the existing endpoints:
+  sign in -> {% url 'login' %} (AuthenticationForm, unchanged fields)
+  reset   -> {% url 'password_reset' %}?from=login, posting only the CSRF
+             token and "email". "?from=login" only tells
+             CompulabPasswordResetView to show a validation error here, in
+             reset mode, instead of on the standalone reset page; success
+             still goes to the existing "check your email" page, and
+             /accounts/password_reset/ opened directly is unchanged.
+Only the campus photo layer is blurred (2px) and tinted (navy 18%).
+{% endcomment %}
+<style>
+  :root{
+    --lg-navy:#0b1a2b; --lg-navy-input:#0a1626;
+    --lg-teal:#0fa3a8; --lg-teal-deep:#0b6f78; --lg-cyan:#3fe0e0; --lg-cyan-soft:rgba(63,224,224,.18);
+    --lg-text:#f3fbfc; --lg-muted:#b7cdd6; --lg-error:#ff8a8a;
+    --lg-font:'Space Grotesk','Poppins','Segoe UI',system-ui,-apple-system,sans-serif;
+    --lg-dur:350ms; --lg-ease:cubic-bezier(.4,0,.2,1);
+  }
+
+  .lg-wrap{
+    min-height:100vh; min-height:100dvh;
+    display:flex; align-items:center; justify-content:center;
+    padding:32px; position:relative; overflow:hidden; isolation:isolate;
+    font-family:var(--lg-font); color:var(--lg-text);
+  }
+  /* campus photo: its own fixed layer (does not move with the card) */
+  .lg-bg{
+    position:fixed; inset:0; z-index:-2;
+    background-color:#0b1a2b;
+    background-image:url("{% static 'img/login-bg.jpg' %}");
+    background-size:cover; background-position:center; background-repeat:no-repeat;
+    filter:blur(2px); transform:scale(1.02);   /* scale hides the blur's soft edge */
+  }
+  .lg-bg::after{ content:""; position:absolute; inset:0; background:rgba(11,26,43,.18); }
+
+  /* ---------- card: every part shares one grid cell ---------- */
+  .lg-card-outer{
+    position:relative; width:100%; max-width:720px; min-width:0; min-height:370px;
+    display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch;
+    border-radius:20px; overflow:hidden; background:var(--lg-navy);
+    border:1.5px solid rgba(63,224,224,.75);
+    box-shadow:0 0 0 1px rgba(63,224,224,.12), 0 0 26px rgba(63,224,224,.28), 0 30px 70px rgba(0,0,0,.55);
+  }
+
+  /* Teal band: one diagonal parallelogram, edges 44%->62% and 100%->118%
+     (top -> bottom). Sign in: it covers the right side. Reset: it slides 62%
+     left, so its right edge (38%->56%) is the divider and it covers the left.
+     It only translates, so the logo and text never skew or flip. */
+  .lg-slider{
+    position:absolute; inset:0; z-index:0; pointer-events:none;
+    transition:transform var(--lg-dur) var(--lg-ease); will-change:transform;   /* slides on the GPU, no repaint */
+  }
+  .lg-slider svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .lg-slider line{ filter:drop-shadow(0 0 4px rgba(63,224,224,.85)); }
+  .lg-card-outer[data-mode="reset"] .lg-slider{ transform:translateX(-62%); }
+
+  /* Branding column, always inside the teal area with a clear gap to the
+     divider at every height: 63%-97% of the card in sign in, 3%-37% in reset
+     (it moves 60% while the band moves 62%, so during the slide the gap only
+     grows). Text wraps inside it and the card grows with it. */
+  .lg-welcome{
+    grid-area:1/1; justify-self:start; margin-left:63%; width:34%; min-width:0;
+    position:relative; z-index:1; padding:40px 0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    overflow-wrap:break-word;
+    transition:transform var(--lg-dur) var(--lg-ease); will-change:transform;
+  }
+  .lg-card-outer[data-mode="reset"] .lg-welcome{ transform:translateX(-176.47%); }   /* -60% of the card */
+  .lg-logo{
+    width:104px; height:104px; border-radius:50%; object-fit:contain; background:#fff;
+    border:3px solid rgba(255,255,255,.9); box-shadow:0 6px 18px rgba(0,0,0,.25); margin-bottom:16px;
+  }
+  .lg-welcome h1{ font-size:28px; font-weight:700; line-height:1.15; letter-spacing:-.01em; margin:0; color:#fff; }
+  .lg-school{ font-size:15px; font-weight:600; line-height:1.35; margin:6px 0 0; color:#fff; }
+  .lg-rule{ width:min(150px, 80%); height:2px; margin:14px auto; border-radius:2px;
+            background:linear-gradient(90deg, transparent, rgba(255,255,255,.85), transparent); }
+  .lg-quote{ font-size:14.5px; font-style:italic; line-height:1.5; color:#eaf8fa; margin:0; max-width:100%; }
+
+  /* ---------- the two navy form panes ---------- */
+  /* The two navy panes stay left / right of the divider with a gap. They
+     never show at the same time as the branding over them: the outgoing
+     form is gone within 90 ms (before the logo reaches it) and the incoming
+     one fades in from 190 ms (after the logo has passed). Total: 350 ms. */
+  .lg-pane{
+    grid-area:1/1; position:relative; z-index:2; min-width:0;
+    display:flex; flex-direction:column; justify-content:center;
+    transition:opacity 160ms var(--lg-ease) 190ms, visibility 0s linear 0s;
+  }
+  .lg-pane-signin{ justify-self:start; width:46%; padding:38px 26px 36px 38px; }
+  .lg-pane-reset{ justify-self:end; width:44%; padding:38px 38px 36px 22px; }
+  /* the pane that is not in use: faded out, unfocusable, gone from the a11y tree */
+  .lg-card-outer[data-mode="reset"] .lg-pane-signin,
+  .lg-card-outer:not([data-mode="reset"]) .lg-pane-reset{
+    opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity 90ms var(--lg-ease) 0s, visibility 0s linear 90ms;
+  }
+
+  .lg-pane h2{ font-size:23px; font-weight:700; letter-spacing:-.01em; margin:0 0 22px; color:var(--lg-text); }
+  .lg-pane .lg-lead{ font-size:13px; line-height:1.5; color:var(--lg-muted); margin:-12px 0 18px; }
+  .lg-error{
+    background:rgba(255,99,99,.12); border:1px solid rgba(255,138,138,.45); color:var(--lg-error);
+    font-size:12.5px; padding:9px 12px; border-radius:9px; margin-bottom:14px;
+  }
+  .lg-field-error{ color:var(--lg-error); font-size:12.5px; margin-top:6px; }
+  .lg-pane label{ display:block; font-size:14px; font-weight:500; color:var(--lg-text); margin:14px 0 6px; }
+  .lg-pane label:first-of-type{ margin-top:0; }
+
+  .lg-input-wrap{ position:relative; }
+  .lg-input-wrap > svg{ position:absolute; right:13px; top:50%; transform:translateY(-50%); pointer-events:none; }
+  .lg-pane input{
+    width:100%; padding:10px 44px 10px 13px;
+    background:var(--lg-navy-input); color:var(--lg-text);
+    border:1px solid rgba(63,224,224,.6); border-radius:8px;
+    font-size:14px; font-family:inherit;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .lg-pane input::placeholder{ color:rgba(183,205,214,.55); }
+  .lg-pane input:focus{ outline:none; border-color:var(--lg-cyan); box-shadow:0 0 0 3px var(--lg-cyan-soft); }
+  .lg-pane input[aria-invalid="true"]{ border-color:rgba(255,138,138,.8); }
+  .lg-pane input:-webkit-autofill{
+    -webkit-text-fill-color:var(--lg-text); caret-color:var(--lg-text);
+    -webkit-box-shadow:0 0 0 40px var(--lg-navy-input) inset; transition:background-color 9999s;
+  }
+
+  .lg-pw-toggle{
+    position:absolute; right:7px; top:50%; transform:translateY(-50%);
+    width:30px; height:30px; padding:0; border:none; background:transparent; border-radius:6px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .lg-pw-toggle:hover{ background:var(--lg-cyan-soft); }
+  .lg-pw-toggle:focus-visible{ outline:2px solid var(--lg-cyan); outline-offset:1px; }
+  .lg-pw-toggle svg{ pointer-events:none; }
+  .lg-pw-toggle .eye-off{ display:none; }
+  .lg-pw-toggle.showing .eye-on{ display:none; }
+  .lg-pw-toggle.showing .eye-off{ display:block; }
+
+  .lg-forgot-row{ margin-top:6px; }
+  .lg-forgot, .lg-linkbtn{ font-size:13px; color:var(--lg-cyan); text-decoration:none; font-weight:500;
+                           display:inline-flex; align-items:center; min-height:32px; }
+  .lg-linkbtn{ gap:6px; margin-top:10px; padding:2px 0;
+               border:0; background:none; cursor:pointer; font-family:inherit; align-self:flex-start; }
+  .lg-forgot:hover, .lg-linkbtn:hover{ text-decoration:underline; }
+  .lg-forgot:focus-visible, .lg-linkbtn:focus-visible{ outline:2px solid var(--lg-cyan); outline-offset:2px; border-radius:3px; }
+
+  .lg-pane button[type="submit"]{
+    width:100%; margin-top:20px; padding:12px 16px; border:none; border-radius:999px;
+    background:linear-gradient(180deg, #5cf0ee 0%, #22c9cc 55%, #14aeb3 100%);
+    color:#06323a; font-family:inherit; font-size:16px; font-weight:700; cursor:pointer;
+    box-shadow:0 0 18px rgba(63,224,224,.45), inset 0 1px 0 rgba(255,255,255,.45);
+    transition:filter .15s ease, transform .15s ease;
+  }
+  .lg-pane button[type="submit"]:hover{ filter:brightness(1.06); transform:translateY(-1px); }
+  .lg-pane button[type="submit"]:active{ transform:translateY(0); }
+  .lg-pane button[type="submit"]:focus-visible{ outline:2px solid #fff; outline-offset:3px; }
+
+  .lg-error[hidden], .lg-field-error[hidden]{ display:none; }
+  .lg-pane button[type="submit"][aria-busy="true"]{ opacity:.75; cursor:progress; }
+
+  /* "Check your email" modal: centred over the card; only the page behind is dimmed */
+  .lg-modal{
+    width:min(400px, calc(100vw - 32px)); margin:auto; padding:28px 26px 24px;
+    border:1.5px solid rgba(63,224,224,.75); border-radius:18px;
+    background:var(--lg-navy); color:var(--lg-text); font-family:var(--lg-font); text-align:center;
+    box-shadow:0 0 26px rgba(63,224,224,.28), 0 24px 60px rgba(0,0,0,.55);
+  }
+  .lg-modal::backdrop{ background:rgba(4,12,24,.55); }
+  .lg-modal[open]{ animation:lg-modal-in 200ms var(--lg-ease); }
+  @keyframes lg-modal-in{ from{ opacity:0; transform:translateY(8px) scale(.98); } to{ opacity:1; transform:none; } }
+  .lg-modal-icon{ width:54px; height:54px; margin:0 auto 14px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(63,224,224,.12); border:1px solid rgba(63,224,224,.45); }
+  .lg-modal h2{ font-size:21px; font-weight:700; margin:0 0 10px; }
+  .lg-modal p{ font-size:14px; line-height:1.55; color:var(--lg-muted); margin:0 0 22px; }
+  .lg-modal-btn{
+    width:100%; padding:12px 16px; border:none; border-radius:999px; cursor:pointer;
+    background:linear-gradient(180deg, #5cf0ee 0%, #22c9cc 55%, #14aeb3 100%);
+    color:#06323a; font-family:inherit; font-size:16px; font-weight:700;
+    box-shadow:0 0 18px rgba(63,224,224,.45), inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  .lg-modal-btn:hover{ filter:brightness(1.06); }
+  .lg-modal-btn:focus-visible{ outline:2px solid #fff; outline-offset:3px; }
+
+  /* first paint (incl. a reset error) shows its mode without animating */
+  .lg-card-outer.lg-static, .lg-card-outer.lg-static *{ transition:none !important; }
+
+  /* ---------- phones: branding on top, the active form below, a simple fade ---------- */
+  @media (max-width:720px){
+    .lg-wrap{ padding:18px; }
+    .lg-card-outer{ max-width:400px; min-height:0; grid-template-rows:auto auto; }
+    .lg-slider{ display:none; }
+    .lg-welcome{
+      grid-area:1/1; justify-self:stretch; margin-left:0; width:auto; transform:none !important;
+      padding:24px 22px 46px;
+      background:linear-gradient(150deg, var(--lg-teal) 0%, #0c8f97 45%, var(--lg-teal-deep) 100%);
+      clip-path:polygon(0 0, 100% 0, 100% calc(100% - 30px), 0 100%);   /* fixed slant: never reaches the text */
+    }
+    .lg-logo{ width:76px; height:76px; margin-bottom:10px; }
+    .lg-welcome h1{ font-size:24px; }
+    .lg-rule{ margin:10px auto; }
+    .lg-quote{ font-size:14px; }
+    .lg-pane{ grid-area:2/1; justify-self:stretch; width:auto; padding:18px 24px 28px; }
+    .lg-forgot, .lg-linkbtn{ min-height:44px; }                      /* easy to tap */
+    .lg-pw-toggle{ width:40px; height:40px; right:3px; }
+    .lg-pane input{ font-size:16px; padding:11px 44px 11px 13px; }   /* no iOS zoom */
+  }
+  @media (max-height:640px) and (max-width:720px){ .lg-wrap{ align-items:flex-start; } }
+
+  @media (prefers-reduced-motion:reduce){
+    .lg-slider, .lg-welcome, .lg-pane, .lg-pane button[type="submit"]{ transition:none !important; }
+    .lg-modal[open]{ animation:none; }
+  }
+</style>
+
+<div class="lg-wrap">
+  <div class="lg-bg" aria-hidden="true"></div>
+
+  <div class="lg-card-outer lg-static" id="lgCard" data-mode="{{ login_mode|default:'signin' }}"
+       data-login-url="{% url 'login' %}">
+
+    <div class="lg-slider" aria-hidden="true">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+        <defs>
+          <linearGradient id="lgTeal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#0fa3a8"/><stop offset=".45" stop-color="#0c8f97"/><stop offset="1" stop-color="#0b6f78"/>
+          </linearGradient>
+        </defs>
+        <polygon points="44,0 100,0 118,100 62,100" fill="url(#lgTeal)"/>
+        <line x1="44" y1="0" x2="62" y2="100" stroke="#3fe0e0" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <line x1="100" y1="0" x2="118" y2="100" stroke="#3fe0e0" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+    </div>
+
+    <div class="lg-welcome">
+      <img class="lg-logo" src="{% static 'img/logo.jpg' %}" alt="Danao Technological College seal">
+      <h1>Welcome back</h1>
+      <p class="lg-school">Danao Technological College</p>
+      <div class="lg-rule" aria-hidden="true"></div>
+      <p class="lg-quote">&ldquo;Every workstation is a place to turn curiosity into skill.&rdquo;</p>
+    </div>
+
+    {# ---------- sign in ---------- #}
+    <section class="lg-pane lg-pane-signin" id="lgSignin" aria-labelledby="lgSigninTitle"{% if login_mode == 'reset' %} inert{% endif %}>
+      <h2 id="lgSigninTitle">Sign in to CompLab</h2>
+      <form method="post" action="{% url 'login' %}" id="lgSigninForm">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+          <div class="lg-error" role="alert">{{ form.non_field_errors.0 }}</div>
+        {% elif form.errors %}
+          <div class="lg-error" role="alert">Invalid email or password.</div>
+        {% endif %}
+
+        <label for="id_username">Email</label>
+        <!-- Field is still named "username": Django's AuthenticationForm
+             always uses that internal name, even though this account model
+             authenticates with Email (Gmail) instead. -->
+        <div class="lg-input-wrap">
+          <input type="email" name="username" id="id_username" placeholder="Enter your email address" autocomplete="username" required{% if login_mode != 'reset' %} autofocus{% endif %}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="5.5" width="18" height="13" rx="2" stroke="#e6f6f8" stroke-width="1.6"/>
+            <path d="M4 7l8 6 8-6" stroke="#e6f6f8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <label for="id_password">Password</label>
+        <div class="lg-input-wrap">
+          <input type="password" name="password" id="id_password" placeholder="Enter password" autocomplete="current-password" required>
+          <button type="button" class="lg-pw-toggle" id="pwToggle" aria-label="Show password" aria-pressed="false">
+            <svg class="eye-on" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" stroke="#e6f6f8" stroke-width="1.6" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="3" stroke="#e6f6f8" stroke-width="1.6"/>
+            </svg>
+            <svg class="eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 3l18 18" stroke="#e6f6f8" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M10.6 6.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 7.5C3.8 9.3 2 12 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1" stroke="#e6f6f8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9.9 10a3 3 0 0 0 4.1 4.1" stroke="#e6f6f8" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <div class="lg-forgot-row">
+          {# Without JavaScript this still opens the standalone reset page. #}
+          <a href="{% url 'password_reset' %}" class="lg-forgot" id="lgForgot" aria-controls="lgReset">Forgot password?</a>
+        </div>
+
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    {# ---------- reset password (existing password_reset view) ---------- #}
+    <section class="lg-pane lg-pane-reset" id="lgReset" aria-labelledby="lgResetTitle"{% if login_mode != 'reset' %} inert{% endif %}>
+      <h2 id="lgResetTitle">Reset password</h2>
+      <p class="lg-lead">Enter the email on your CompLab account and we&rsquo;ll send you a reset link.</p>
+      <form method="post" action="{% url 'password_reset' %}?from=login" id="lgResetForm">
+        {% csrf_token %}
+
+        <div class="lg-error" id="lgResetFormError" role="alert"{% if not reset_form.non_field_errors %} hidden{% endif %}>{{ reset_form.non_field_errors.0 }}</div>
+
+        <label for="id_reset_email">Registered email</label>
+        <div class="lg-input-wrap">
+          <input type="email" name="email" id="id_reset_email" placeholder="Enter your email address" autocomplete="email" required
+                 value="{{ reset_form.data.email|default:'' }}"{% if reset_form.email.errors %} aria-invalid="true" aria-describedby="lgResetEmailError"{% endif %}{% if login_mode == 'reset' %} autofocus{% endif %}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="5.5" width="18" height="13" rx="2" stroke="#e6f6f8" stroke-width="1.6"/>
+            <path d="M4 7l8 6 8-6" stroke="#e6f6f8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="lg-field-error" id="lgResetEmailError" role="alert"{% if not reset_form.email.errors %} hidden{% endif %}>{{ reset_form.email.errors.0 }}</div>
+
+        <button type="submit" id="lgResetSubmit">Send reset link</button>
+      </form>
+      <button type="button" class="lg-linkbtn" id="lgBack" aria-controls="lgSignin">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Back to sign in
+      </button>
+    </section>
+
+  </div>
+</div>
+
+{% comment %}Shown only after the server accepted the reset request (same text for
+   any address). Native modal: the card behind is inert, Esc closes it.{% endcomment %}
+<dialog class="lg-modal" id="lgResetSent" aria-labelledby="lgResetSentTitle" aria-describedby="lgResetSentText">
+  <div class="lg-modal-icon" aria-hidden="true">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="5.5" width="18" height="13" rx="2" stroke="#3fe0e0" stroke-width="1.7"/>
+      <path d="M4 7l8 6 8-6" stroke="#3fe0e0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <h2 id="lgResetSentTitle">Check your email</h2>
+  <p id="lgResetSentText">If an account exists for that email address, you&rsquo;ll receive a password reset link. Check your inbox or spam folder.</p>
+  <button type="button" class="lg-modal-btn" id="lgResetSentBack">Back to sign in</button>
+</dialog>
+
+<script>
+  (function(){
+    var btn = document.getElementById('pwToggle');
+    var input = document.getElementById('id_password');
+    if(!btn || !input) return;
+    btn.addEventListener('click', function(){
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.classList.toggle('showing', show);
+      btn.setAttribute('aria-pressed', show);
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      input.focus();
+    });
+  })();
+
+  /* Sign in <-> Reset password on the same card. Switching never submits a form. */
+  (function(){
+    var card = document.getElementById('lgCard');
+    if(!card) return;
+    var signin = document.getElementById('lgSignin'), reset = document.getElementById('lgReset');
+    var loginEmail = document.getElementById('id_username'), resetEmail = document.getElementById('id_reset_email');
+    var loginUrl = card.dataset.loginUrl, lastPrefill = '';
+
+    function setMode(mode, moveFocus){
+      var isReset = mode === 'reset';
+      if(isReset){
+        // carry over an email typed for sign-in (never overwrite one typed here)
+        var typed = loginEmail.value.trim();
+        if(typed && (!resetEmail.value || resetEmail.value === lastPrefill)){ resetEmail.value = typed; lastPrefill = typed; }
+      }
+      card.dataset.mode = isReset ? 'reset' : 'signin';
+      signin.inert = isReset; reset.inert = !isReset;
+      // a reload keeps the mode; the address is always the login page
+      try { history.replaceState(history.state, '', loginUrl + (isReset ? '#reset' : '')); } catch(e){}
+      if(moveFocus){
+        var target = isReset ? resetEmail : loginEmail;
+        target.focus({preventScroll:true});
+        if(isReset && target.value){ target.select(); }
+      }
+    }
+
+    document.getElementById('lgForgot').addEventListener('click', function(e){
+      if(e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // new tab: standalone page
+      e.preventDefault();
+      setMode('reset', true);
+    });
+    document.getElementById('lgBack').addEventListener('click', function(){ setMode('signin', true); });
+
+    /* Reset request: sent once in the background to the same password_reset
+       view. "Check your email" opens only on the server's OK; validation
+       errors stay on the form. The address bar never holds the POST, so a
+       refresh or closing the modal cannot send it again. Without JavaScript
+       the form posts normally (-> password_reset_done). */
+    var resetForm = document.getElementById('lgResetForm'), resetSubmit = document.getElementById('lgResetSubmit');
+    var emailError = document.getElementById('lgResetEmailError'), formError = document.getElementById('lgResetFormError');
+    var sent = document.getElementById('lgResetSent'), sending = false;
+
+    function showErrors(errors){
+      var field = (errors.email || [])[0] || '', general = (errors.__all__ || [])[0] || '';
+      emailError.textContent = field; emailError.hidden = !field;
+      formError.textContent = general; formError.hidden = !general;
+      if(field){ resetEmail.setAttribute('aria-invalid', 'true'); resetEmail.setAttribute('aria-describedby', 'lgResetEmailError'); }
+      else { resetEmail.removeAttribute('aria-invalid'); resetEmail.removeAttribute('aria-describedby'); }
+      if(field || general){ resetEmail.focus(); }
+    }
+
+    if(resetForm && sent && typeof sent.showModal === 'function' && window.fetch){
+      resetForm.addEventListener('submit', function(e){
+        e.preventDefault();
+        if(sending || sent.open) return;                    // one request at a time, modal opens once
+        sending = true;
+        resetSubmit.disabled = true; resetSubmit.setAttribute('aria-busy', 'true');
+        fetch(resetForm.action, {method:'POST', body:new FormData(resetForm), credentials:'same-origin',
+                                 headers:{'X-Requested-With':'XMLHttpRequest', 'Accept':'application/json'}})
+          .then(function(res){ return res.json().catch(function(){ return {ok:false, errors:{__all__:['Something went wrong. Please try again.']}}; }); })
+          .then(function(data){
+            if(data && data.ok){
+              showErrors({});
+              sent.showModal();                               // the card behind becomes inert
+            } else {
+              showErrors((data && data.errors) || {__all__:['Something went wrong. Please try again.']});
+            }
+          })
+          .catch(function(){ showErrors({__all__:["Couldn't reach the server. Check your connection and try again."]}); })
+          .then(function(){ sending = false; resetSubmit.disabled = false; resetSubmit.removeAttribute('aria-busy'); });
+      });
+      document.getElementById('lgResetSentBack').addEventListener('click', function(){ sent.close(); });
+      // closing by the button or Esc returns to sign in, focus on its email field
+      sent.addEventListener('close', function(){ setMode('signin', true); });
+    }
+
+    // first paint: the server's mode (a reset error) or #reset after a reload
+    if(card.dataset.mode === 'reset' || location.hash === '#reset'){ setMode('reset', true); }
+    // enable the transitions once the first mode is painted (a timer, so it
+    // also happens in a tab that is not producing animation frames)
+    setTimeout(function(){ card.classList.remove('lg-static'); }, 80);
+  })();
+</script>
+
+{% endblock %}

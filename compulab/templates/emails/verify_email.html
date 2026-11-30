@@ -1,0 +1,4 @@
+{% extends "emails/_base.html" %}
+{% comment %}Layout and wording: emails/_base.html + notifications.email_content.verify_email().
+Also accepts a bare `verify_url` (the template's original contract).{% endcomment %}
+{% block button %}{% if button %}{{ block.super }}{% elif verify_url %}{% include "emails/partials/_button.html" with url=verify_url label="Verify email" %}{% endif %}{% endblock %}

@@ -1,0 +1,175 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Linked Equipment — {{ pc.pc_id }}{% endblock %}
+
+{% block content %}
+{# Wide detail modal (appModalDecorate in base.html): title = PC, meta = lab + counts. #}
+<div hidden data-modal-kind="detail" data-modal-title="{{ pc.pc_id }} · Linked equipment"
+     data-modal-meta="{{ pc.lab.name }} · {{ items|length }} item{{ items|length|pluralize }} · {{ issue_item_count }} with issues · {{ maintenance_item_count }} under maintenance"></div>
+
+<div class="page-header">
+  <div>
+    <h1>{{ pc.pc_id }} · Linked equipment</h1>
+    <div class="sub">{{ pc.lab.name }}</div>
+  </div>
+</div>
+
+<div class="le">
+  {% if messages %}
+    <div class="le-messages" role="status" aria-live="polite">
+      {% for message in messages %}<p class="le-msg le-msg-{{ message.tags }}">{{ message }}</p>{% endfor %}
+    </div>
+  {% endif %}
+  <div class="le-summary" aria-label="Linked equipment summary">
+    <div class="le-stat"><span class="le-stat-val">{{ items|length }}</span><span class="le-stat-label">Linked items</span></div>
+    <div class="le-stat le-stat-issue"><span class="le-stat-val">{{ issue_item_count }}</span><span class="le-stat-label">With issues</span></div>
+    <div class="le-stat le-stat-maint"><span class="le-stat-val">{{ maintenance_item_count }}</span><span class="le-stat-label">Under maintenance</span></div>
+  </div>
+
+  {% if restrictions %}
+    <section class="le-block le-restrict" aria-labelledby="le-restrict-h">
+      <h2 id="le-restrict-h">Why {{ pc.pc_id }} is not in service</h2>
+      <p class="le-note">{{ pc.pc_id }} returns to service automatically once all of these are cleared (resolve the issue or complete the maintenance in its own module).</p>
+      <ul>{% for text in restrictions %}<li>{{ text }}</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+
+  <section class="le-block" aria-labelledby="le-ws-h">
+    <h2 id="le-ws-h">Workstation-level</h2>
+    {% if workstation_issues or workstation_logs %}
+      <ul class="le-list">
+        {% for issue in workstation_issues %}
+          <li>
+            <span class="status-pill pill-has_issue">Issue #{{ issue.pk }}</span>
+            <strong>{{ issue.title }}</strong> <span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span>
+            {% if issue.blocks_pc_use %}<span class="le-tag">Blocks PC use</span>{% endif %}
+            {% if issue.description %}<div class="le-desc">{{ issue.description|truncatechars:220 }}</div>{% endif %}
+          </li>
+        {% endfor %}
+        {% for log in workstation_logs %}
+          <li>
+            <span class="status-pill pill-under_maintenance">Maintenance #{{ log.pk }}</span>
+            <strong>{{ log.problem|default:"Workstation maintenance"|truncatechars:120 }}</strong>
+            <span class="le-muted">in progress since {{ log.started_on|date:"M d, Y" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="le-empty">No unresolved issue or active maintenance on the workstation itself.</p>
+    {% endif %}
+  </section>
+
+  <section class="le-block" aria-labelledby="le-eq-h">
+    <h2 id="le-eq-h">Equipment</h2>
+    {% if items %}
+      <div class="le-table-wrap">
+        <table class="table le-table">
+          <thead>
+            <tr><th>Equipment</th><th>Type</th><th>Brand / model</th><th>Condition</th><th>Status</th><th>Issues &amp; maintenance</th><th><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+              <tr class="{% if item.affected_issue %}le-row-issue{% elif item.affected_maintenance %}le-row-maint{% endif %}">
+                <td data-label="Equipment"><div><strong>{{ item.name }}</strong>{% if item.asset_tag %}<div class="le-muted">{{ item.asset_tag }}</div>{% endif %}</div></td>
+                <td data-label="Type">{{ item.type_label }}</td>
+                <td data-label="Brand / model">{% if item.brand or item.model_name %}{{ item.brand }}{% if item.brand and item.model_name %} · {% endif %}{{ item.model_name }}{% else %}<span class="le-muted">—</span>{% endif %}</td>
+                <td data-label="Condition"><div><span class="status-pill pill-{{ item.condition }}">{{ item.get_condition_display }}</span>{% if item.needs_inspection %}<div class="le-muted">needs inspection</div>{% endif %}</div></td>
+                <td data-label="Status"><span class="status-pill pill-{{ item.status }}">{{ item.get_status_display }}</span></td>
+                <td data-label="Issues &amp; maintenance"><div>
+                  {% for issue in item.open_issues %}
+                    <div class="le-entry">
+                      <span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span>
+                      <strong>#{{ issue.pk }} {{ issue.title }}</strong>
+                      {% if issue.description %}<div class="le-desc">{{ issue.description|truncatechars:160 }}</div>{% endif %}
+                    </div>
+                  {% endfor %}
+                  {% for log in item.active_logs %}
+                    <div class="le-entry">
+                      <span class="status-pill pill-under_maintenance">Maintenance #{{ log.pk }}</span>
+                      {{ log.problem|default:"In progress"|truncatechars:120 }} <span class="le-muted">since {{ log.started_on|date:"M d, Y" }}</span>
+                    </div>
+                  {% endfor %}
+                  {% if not item.open_issues and not item.active_logs %}<span class="le-muted">None</span>{% endif %}
+                </div></td>
+                <td data-label="Actions">
+                  {% if item.can_report or item.can_maintain or item.open_log or item.can_retire %}
+                  <details class="le-actions">
+                    <summary class="action-btn small" aria-label="Actions for {{ item.name }}{% if item.asset_tag %} {{ item.asset_tag }}{% endif %}">Actions <span aria-hidden="true">▾</span></summary>
+                    <div class="le-menu" role="menu">
+                      {% if item.can_report %}
+                        <a role="menuitem" class="js-modal-link" href="{% url 'issue_create' %}?asset={{ item.pk }}&amp;return_to={{ return_to|urlencode }}">Report Issue</a>
+                      {% endif %}
+                      {% if item.open_log %}
+                        <a role="menuitem" class="js-modal-link" href="{% url 'maintenance_complete' item.open_log.pk %}?return_to={{ return_to|urlencode }}">View Maintenance <span class="le-muted">#{{ item.open_log.pk }} · {% if item.open_log.started_on %}in progress{% else %}scheduled{% endif %}</span></a>
+                      {% elif item.can_maintain %}
+                        <a role="menuitem" class="js-modal-link" href="{% url 'maintenance_schedule' %}?equipment={{ item.pk }}&amp;return_to={{ return_to|urlencode }}">Start Maintenance</a>
+                      {% endif %}
+                      {% if item.can_retire %}
+                        <a role="menuitem" class="js-modal-link le-menu-danger" href="{% url 'inventory_retire' item.pk %}?return_to={{ return_to|urlencode }}">Retire Equipment</a>
+                      {% endif %}
+                    </div>
+                  </details>
+                  {% else %}<span class="le-muted">—</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="le-empty">No equipment is linked to {{ pc.pc_id }}. Assign items to this workstation from Inventory.</p>
+    {% endif %}
+  </section>
+</div>
+
+<style>
+.le{ display:flex; flex-direction:column; gap:14px; }
+.le-summary{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.le-stat{ border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; }
+.le-stat-val{ font-size:20px; font-weight:700; color:var(--text); }
+.le-stat-label{ font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.03em; font-weight:600; }
+.le-stat-issue .le-stat-val{ color:var(--red-soft, var(--red)); }
+.le-stat-maint .le-stat-val{ color:var(--amber); }
+.le-block h2{ font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin:0 0 8px; color:var(--text); }
+.le-restrict{ border:1px solid color-mix(in srgb, var(--red) 35%, transparent); background:var(--red-dim); border-radius:10px; padding:10px 14px; }
+.le-restrict ul{ margin:6px 0 0 18px; font-size:12.5px; line-height:1.6; }
+.le-note{ font-size:12px; color:var(--text-dim); margin:0; }
+.le-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+.le-entry{ font-size:12.5px; margin-bottom:6px; }
+.le-entry:last-child{ margin-bottom:0; }
+.le-desc{ font-size:12px; color:var(--text-dim); margin-top:2px; overflow-wrap:anywhere; }
+.le-muted{ font-size:11.5px; color:var(--text-faint); }
+.le-tag{ font-size:10.5px; font-weight:700; color:var(--red-soft, var(--red)); margin-left:4px; }
+.le-empty{ font-size:13px; color:var(--text-faint); margin:0; }
+.le-table-wrap{ overflow-x:auto; }
+.le-table td{ vertical-align:top; }
+.le-row-issue td:first-child{ box-shadow:inset 3px 0 0 var(--red); }
+.le-row-maint td:first-child{ box-shadow:inset 3px 0 0 var(--amber); }
+.le-actions{ display:inline-block; }
+.le-actions > summary{ list-style:none; cursor:pointer; white-space:nowrap; }
+.le-actions > summary::-webkit-details-marker{ display:none; }
+.le-menu{ margin-top:4px; min-width:170px; display:flex; flex-direction:column;
+  background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 16px rgba(0,0,0,.12); padding:4px; }
+.le-menu a{ display:block; padding:7px 10px; border-radius:6px; font-size:12.5px; color:var(--text); text-decoration:none; white-space:nowrap; }
+.le-menu a:hover, .le-menu a:focus-visible{ background:var(--surface-raised); text-decoration:none; }
+.le-menu a.le-menu-danger{ color:var(--red-soft, var(--red)); }
+.le-messages{ display:flex; flex-direction:column; gap:6px; }
+.le-msg{ margin:0; font-size:12.5px; padding:8px 12px; border-radius:8px; border:1px solid var(--border); }
+.le-msg-success{ border-color:color-mix(in srgb, var(--green) 40%, transparent); background:var(--green-dim); }
+.le-msg-info{ background:var(--surface-raised); }
+.le-msg-error{ border-color:color-mix(in srgb, var(--red) 40%, transparent); background:var(--red-dim); }
+.sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+@media (max-width:640px){
+  .le-summary{ grid-template-columns:1fr 1fr 1fr; gap:6px; } .le-stat{ padding:8px; } .le-stat-val{ font-size:17px; }
+  /* phones: one card per item instead of a sideways-scrolling table */
+  .le-table thead{ display:none; }
+  .le-table, .le-table tbody, .le-table tr, .le-table td{ display:block; width:100%; }
+  .le-table tr{ border:1px solid var(--border); border-radius:10px; padding:8px 12px; margin-bottom:8px; }
+  .le-table tr.le-row-issue{ border-left:3px solid var(--red); }
+  .le-table tr.le-row-maint{ border-left:3px solid var(--amber); }
+  .le-table td{ display:grid; grid-template-columns:96px minmax(0,1fr); gap:8px; padding:4px 0; border:none; }
+  .le-table td > *{ min-width:0; justify-self:start; }
+  .le-table td::before{ content:attr(data-label); font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.03em; color:var(--text-dim); padding-top:2px; }
+  .le-row-issue td:first-child, .le-row-maint td:first-child{ box-shadow:none; }
+}
+</style>
+{% endblock %}

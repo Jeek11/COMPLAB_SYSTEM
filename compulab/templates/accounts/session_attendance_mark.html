@@ -1,0 +1,162 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Mark Attendance{% endblock %}
+
+{% block content %}
+<style>
+  .am-info { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  .am-tile { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--border,#e2e6eb); border-radius:12px; background:var(--surface,#fff); min-width:0; }
+  .am-tile-icon { flex:none; width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:var(--green-dim,#dff0ef); color:var(--green,#0f766e); }
+  .am-tile-icon svg { width:19px; height:19px; }
+  .am-tile small { display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim,#687385); }
+  .am-tile b { display:block; font-size:14px; font-weight:700; color:var(--text); overflow-wrap:anywhere; }
+
+  .am-banner { display:flex; align-items:center; gap:12px; padding:13px 16px; border-radius:12px; margin-bottom:14px; background:var(--amber-dim,#fff4d6); color:var(--text); border:1px solid rgba(217,150,20,.35); }
+  .am-banner svg { width:20px; height:20px; flex:none; color:var(--amber,#b7791f); }
+  .am-banner span { font-size:13px; color:var(--text-dim,#687385); }
+  .am-banner strong { font-size:14px; margin-right:6px; }
+
+  .am-card { padding:0; overflow:hidden; }
+  .am-card-head { padding:16px 20px; border-bottom:1px solid var(--border,#e2e6eb); display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+  .am-card-head h2 { font-size:15px; font-weight:700; margin:0; color:var(--text); }
+  .am-card-head p { margin:4px 0 0; font-size:12.5px; line-height:1.5; color:var(--text-dim,#687385); max-width:760px; }
+  .am-count { padding:3px 11px; border-radius:20px; font-size:11px; font-weight:700; background:var(--surface-raised,#f6f9fb); color:var(--text-dim,#687385); border:1px solid var(--border,#e2e6eb); white-space:nowrap; }
+
+  .am-list { list-style:none; margin:0; padding:0; }
+  .am-row { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:14px; padding:12px 20px; border-bottom:1px solid var(--border-soft,#eef1f4); }
+  .am-row:last-child { border-bottom:none; }
+  .am-row:hover { background:var(--surface-raised,#f6f9fb); }
+  .am-avatar { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; background:var(--green-dim,#dff0ef); color:var(--green,#0f766e); text-transform:uppercase; }
+  .am-name { font-size:14px; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
+  .am-id { font-size:12px; color:var(--text-dim,#687385); font-family:var(--font-mono, ui-monospace, monospace); }
+  .am-tag { font-size:10.5px; font-weight:600; padding:1px 7px; border-radius:6px; background:var(--amber-dim,#fff4d6); color:var(--amber,#b7791f); margin-left:6px; vertical-align:middle; }
+  .am-actions { display:flex; align-items:center; gap:10px; }
+
+  .am-seg { display:inline-flex; padding:3px; gap:3px; border-radius:11px; background:var(--surface-raised,#f1f4f7); border:1px solid var(--border,#e2e6eb); }
+  .am-seg label { position:relative; margin:0; cursor:pointer; }
+  .am-seg input { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer; }
+  .am-seg span { display:block; padding:6px 15px; border-radius:8px; font-size:12.5px; font-weight:600; color:var(--text-dim,#687385); transition:background .12s, color .12s; user-select:none; }
+  .am-seg label:hover span { color:var(--text); }
+  .am-seg input:focus-visible + span { outline:2px solid var(--green,#0f766e); outline-offset:1px; }
+  .am-seg input[value="present"]:checked + span { background:var(--green,#0f766e); color:#fff; }
+  .am-seg input[value="late"]:checked + span { background:var(--amber,#d99614); color:#fff; }
+  .am-seg input[value="absent"]:checked + span { background:var(--red,#d64545); color:#fff; }
+  .am-seg input:disabled { cursor:not-allowed; }
+  .am-seg input:disabled + span { opacity:.55; }
+  .am-seg label:hover input:disabled + span { color:var(--text-dim,#687385); }
+
+  .am-savebar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 20px; border-top:1px solid var(--border,#e2e6eb); background:var(--surface-raised,#f6f9fb); }
+  .am-savebar p { margin:0; font-size:12px; color:var(--text-dim,#687385); }
+  .am-empty { padding:34px 20px; text-align:center; color:var(--text-dim,#687385); font-size:13px; }
+
+  @media (max-width:860px) { .am-info { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width:640px) {
+    .am-row { grid-template-columns:40px minmax(0,1fr); padding:12px 14px; }
+    .am-actions { grid-column:1 / -1; justify-content:space-between; }
+    .am-seg { width:100%; } .am-seg label { flex:1; } .am-seg span { text-align:center; padding:8px 0; }
+    .am-card-head, .am-savebar { padding:14px; }
+  }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Mark attendance</h1>
+    <div class="sub">{{ session.subject }}</div>
+  </div>
+  {% if session.roster_id %}
+    <a href="{% url 'roster_detail' session.roster_id %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back</a>
+  {% else %}
+    <a href="{% url 'attendance' %}?summary_date={{ session.date|date:'Y-m-d' }}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to attendance</a>
+  {% endif %}
+</div>
+
+<div class="am-info">
+  <div class="am-tile"><span class="am-tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><div><small>Date</small><b>{{ session.date|date:"D, M d, Y" }}</b></div></div>
+  <div class="am-tile"><span class="am-tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><small>Time</small><b>{{ session.start_time|time:"g:i A" }} – {{ session.end_time|time:"g:i A" }}</b></div></div>
+  <div class="am-tile"><span class="am-tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><div><small>Lab</small><b>{{ session.lab.name|default:"Not assigned" }}</b></div></div>
+  <div class="am-tile"><span class="am-tile-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/></svg></span><div><small>Students</small><b>{{ candidates|length }} on roster</b></div></div>
+</div>
+
+{% if not_started or session_ended %}
+  <div class="am-banner" role="status">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <div>
+      {% if not_started %}
+        <strong>Session hasn't started yet.</strong><span>Manual attendance is disabled until the scheduled start.</span>
+      {% else %}
+        <strong>Session ended.</strong><span>Manual attendance changes are disabled after the scheduled end.</span>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+
+<form method="post" class="card am-card"
+      onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Save attendance?', text: 'Present/Late/Absent status for this session will be recorded.', icon: 'question', confirmButtonText: 'Yes, save', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+  {% csrf_token %}
+  <div class="am-card-head">
+    <div>
+      <h2>Present / Late / Absent, per student</h2>
+      <p>PC check-ins are automatically Late after {{ late_grace_minutes }} minutes from the scheduled start. Instructors may mark eligible roster students Present, Late or Absent during the session. Students who haven't logged in yet stay unmarked while the class is running, and become Absent automatically only if they never log in before it ends.</p>
+    </div>
+    <span class="am-count">{{ candidates|length }} student{{ candidates|length|pluralize }}</span>
+  </div>
+
+  <ul class="am-list">
+    {% for c in candidates %}
+      <li class="am-row">
+        <div class="am-avatar" aria-hidden="true">{{ c.name|slice:":1" }}</div>
+        <div>
+          <div class="am-name">{{ c.name }}</div>
+          <div class="am-id">{{ c.id_number }}</div>
+        </div>
+        <div class="am-actions">
+          <div class="am-seg" role="radiogroup" aria-label="Status for {{ c.name }}">
+            <label><input type="radio" name="status_{{ c.id_number }}" value="present" {% if c.current_status == 'present' %}checked{% endif %} {% if not attendance_editable %}disabled{% endif %}><span>Present</span></label>
+            <label><input type="radio" name="status_{{ c.id_number }}" value="late" {% if c.current_status == 'late' %}checked{% endif %} {% if not attendance_editable %}disabled{% endif %}><span>Late</span></label>
+            <label><input type="radio" name="status_{{ c.id_number }}" value="absent" {% if c.current_status == 'absent' %}checked{% endif %} {% if not attendance_editable %}disabled{% endif %}><span>Absent</span></label>
+          </div>
+        </div>
+      </li>
+    {% empty %}
+      {% if not ad_hoc %}
+        <li class="am-empty">No roster attached to this session, so there are no students to mark.</li>
+      {% endif %}
+    {% endfor %}
+    {% for m in ad_hoc %}
+      <li class="am-row">
+        <div class="am-avatar" aria-hidden="true">{{ m.full_name|default:m.id_number|slice:":1" }}</div>
+        <div>
+          <div class="am-name">{{ m.full_name|default:"—" }}<span class="am-tag">added manually</span></div>
+          <div class="am-id">{{ m.id_number }}</div>
+        </div>
+        <div class="am-actions">
+          <div class="am-seg" role="radiogroup" aria-label="Status for {{ m.full_name|default:m.id_number }}">
+            <label><input type="radio" name="status_{{ m.id_number }}" value="present" disabled {% if m.status == 'present' %}checked{% endif %}><span>Present</span></label>
+            <label><input type="radio" name="status_{{ m.id_number }}" value="late" disabled {% if m.status == 'late' %}checked{% endif %}><span>Late</span></label>
+            <label><input type="radio" name="status_{{ m.id_number }}" value="absent" disabled {% if m.status == 'absent' %}checked{% endif %}><span>Absent</span></label>
+          </div>
+          <button type="submit" form="remove-form-{{ forloop.counter }}" {% if not attendance_editable %}disabled{% endif %} class="action-btn danger" style="padding:6px 10px;">
+            <svg class="btn-icon"><use href="#icon-trash"/></svg> Remove
+          </button>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% if candidates %}
+    <div class="am-savebar">
+      <p>{% if attendance_editable %}Changes are only recorded after you save.{% else %}Editing is disabled outside the session time.{% endif %}</p>
+      <button type="submit" class="action-btn primary" {% if not attendance_editable %}disabled{% endif %}><svg class="btn-icon"><use href="#icon-save"/></svg> Save attendance</button>
+    </div>
+  {% endif %}
+</form>
+
+{% for m in ad_hoc %}
+  <form id="remove-form-{{ forloop.counter }}" method="post"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Remove this entry?', text: '{{ m.full_name|default:m.id_number|escapejs }} will be removed from this session\'s attendance.', icon: 'warning', confirmButtonText: 'Yes, remove', confirmButtonColor: '#e53e3e'}); return false;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="remove_student">
+    <input type="hidden" name="remove_id_number" value="{{ m.id_number }}">
+  </form>
+{% endfor %}
+
+{% endblock %}

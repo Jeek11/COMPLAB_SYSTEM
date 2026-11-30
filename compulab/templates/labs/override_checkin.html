@@ -1,0 +1,218 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Override Check-in{% endblock %}
+{% block content %}
+<style>
+  .cl-access-wrap { max-width: 640px; }
+  .cl-access-wrap .cl-access-heading {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin: 0 0 16px;
+  }
+  .cl-access-wrap .cl-access-heading h1 {
+    margin: 0; font-size: 21px; font-weight: 700; line-height: 1.3;
+  }
+  .cl-access-wrap .cl-access-heading .action-btn {
+    flex-shrink: 0; padding: 7px 11px;
+  }
+  .cl-access-wrap .cl-access-card { padding: 20px; max-width: 100%; }
+  .cl-access-wrap .cl-access-card .form-group { margin-bottom: 16px; }
+  .cl-access-wrap .cl-access-card .form-control { width: 100%; }
+  .cl-access-wrap .cl-access-card .form-actions {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+    margin-top: 18px; padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .cl-access-wrap .cl-access-card .form-actions .action-btn { justify-content: center; }
+  .cl-access-wrap .cl-access-card .cl-access-lab-select { margin-bottom: 0; }
+  .cl-access-wrap .cl-access-card .cl-access-inner-form { margin-top: 18px; }
+  .cl-access-wrap .cl-access-empty { margin: 16px 0 0; font-size: 13px; color: var(--text-dim); }
+  /* In the modal: the header band holds the title (and an In-Charge's
+     locked lab) and its X is the only close control, so the page's own
+     heading row is not shown; no card frame or padding either. */
+  #appModalBody .cl-access-wrap { max-width: none; }
+  #appModalBody .cl-access-wrap .cl-access-card {
+    padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  /* In-Charge (no lab picker): the PC form / "no computers" note is the first
+     thing in the card, so it starts right under the header too */
+  #appModalBody .cl-access-wrap .cl-access-card > :first-child { margin-top: 0; }
+  @media (max-width: 640px) {
+    .cl-access-wrap .cl-access-heading h1 { font-size: 18px; }
+    .cl-access-wrap .cl-access-card { padding: 16px; }
+    .cl-access-wrap .cl-access-card .form-actions .action-btn { flex: 1; }
+  }
+</style>
+<section class="cl-access-wrap">
+{% if is_modal %}
+  {# modal: title + locked lab go in the header band; its X is the only close control #}
+  <div hidden data-modal-title="Override Check-in"{% if lab_locked and locked_lab %} data-modal-meta="{{ locked_lab.name }}"{% endif %}></div>
+{% endif %}
+<div class="cl-access-heading"{% if is_modal %} style="display:none"{% endif %}>
+  <div><h1>Override Check-in</h1>{% if lab_locked and locked_lab %}<div class="sub">{{ locked_lab.name }}</div>{% endif %}</div>
+  {% if not is_modal %}
+  <a href="{% url 'manage_requests' %}" class="action-btn"
+     aria-label="Close Override Check-in"><svg class="btn-icon"><use href="#icon-x"/></svg> Close</a>
+  {% endif %}
+</div>
+  <div class="card cl-access-card">
+{% if not lab_locked %}{# Lab In-Charge: their own lab is always used, so no lab picker #}
+<form method="get" class="cl-access-lab-select">
+  <div class="form-group" style="margin-bottom:0;">
+    <label class="form-label" for="lab">Laboratory</label>
+    <select name="lab" id="lab" class="form-control"
+            onchange="var url='{% url 'override_checkin' %}?lab=' + encodeURIComponent(this.value); if (this.closest('#appModalBody') && typeof openAppModal === 'function') { openAppModal(url, this); } else { window.location.href = url; }">
+      <option value="">Select a laboratory…</option>
+      {% for lab in all_labs %}
+        <option value="{{ lab.pk }}" {% if selected_lab == lab.pk|stringformat:"s" %}selected{% endif %}>{{ lab.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</form>
+{% endif %}
+    {% if selected_lab %}
+      {% if available_pcs or busy_pcs %}
+        <form method="post" class="cl-access-inner-form"
+              onsubmit="event.preventDefault(); compulabOverrideSubmit(this);">
+          {% csrf_token %}
+          <input type="hidden" name="lab" value="{{ selected_lab }}">
+          <input type="hidden" name="confirm_override" value="1">
+
+          <div class="form-group">
+            <label class="form-label" for="pc">Computer</label>
+            <select name="pc" id="pc" class="form-control" required>
+              <option value="">Select a computer…</option>
+              {% if available_pcs %}
+              <optgroup label="Available">
+                {% for pc in available_pcs %}
+                  <option value="{{ pc.pk }}" data-busy="0">{{ pc.pc_id }}</option>
+                {% endfor %}
+              </optgroup>
+              {% endif %}
+              {% if busy_pcs %}
+              <optgroup label="Currently in use">
+                {% for pc in busy_pcs %}
+                  <option value="{{ pc.pk }}" data-busy="1"
+                          data-current-user="{{ pc.current_user.display_name|default:pc.current_guest_name|default:'someone' }}">
+                    {{ pc.pc_id }} — in use by {{ pc.current_user.display_name|default:pc.current_guest_name|default:"someone" }}
+                  </option>
+                {% endfor %}
+              </optgroup>
+              {% endif %}
+            </select>
+          </div>
+
+          <div class="form-group" style="position:relative;">
+            <label class="form-label" for="override-search">Student / Instructor</label>
+            <input type="text" id="override-search" class="form-control" autocomplete="off"
+                   placeholder="Search by name or ID number">
+            <input type="hidden" name="student_id" id="override-student-id">
+            <div id="override-search-results" class="search-results"
+                 style="display:none; position:absolute; z-index:10; background:var(--surface-raised); color:var(--text); border:1px solid var(--border); border-radius:6px; width:100%; max-height:220px; overflow-y:auto; box-shadow:0 4px 12px rgba(0,0,0,0.25);"></div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="duration_minutes">Access duration</label>
+            <select name="duration_minutes" id="duration_minutes" class="form-control" required>
+              {% for minutes, label in duration_choices %}
+                <option value="{{ minutes }}" {% if minutes == 60 %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Override Check-in</button>
+            <a href="{% url 'manage_requests' %}" class="action-btn"
+               onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }">Cancel</a>
+          </div>
+        </form>
+      {% else %}
+        <p class="cl-access-empty">No computers are available for override in this laboratory.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+
+<script>
+function compulabOverrideSubmit(form) {
+  var pcSelect = form.querySelector('#pc');
+  var opt = pcSelect.options[pcSelect.selectedIndex];
+  var isBusy = opt && opt.getAttribute('data-busy') === '1';
+  var currentUser = opt ? opt.getAttribute('data-current-user') : '';
+  var seconds = '{{ override_warning_seconds|default:15 }}';
+  var duration = form.querySelector('[name=duration_minutes]').selectedOptions[0].text;
+
+  var opts = isBusy
+    ? {
+        title: 'Override an in-use computer?',
+        text: 'This computer is currently used by ' + currentUser + '. They will see a warning on screen and be logged out automatically after ' + seconds + ' seconds, then the new account will be granted access for ' + duration + ' only.',
+        icon: 'warning',
+        confirmButtonText: 'Yes, override it',
+        confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--red').trim(),
+      }
+    : {
+        title: 'Override check-in?',
+        text: 'This grants the selected account access to this computer right now, bypassing the normal reservation code for ' + duration + ' only.',
+        icon: 'warning',
+        confirmButtonText: 'Yes, check them in',
+        confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--amber').trim(),
+      };
+
+  compulabConfirmSubmit(form, opts);
+}
+</script>
+
+<script>
+(function() {
+  var searchInput = document.getElementById('override-search');
+  if (!searchInput) return;
+  var resultsBox = document.getElementById('override-search-results');
+  var idField = document.getElementById('override-student-id');
+  var debounceTimer = null;
+
+  function doSearch(q) {
+    var url = '{% url "search_requesters" %}?role=any&q=' + encodeURIComponent(q);
+    fetch(url).then(function(r) { return r.json(); }).then(function(data) {
+      renderResults(data.results || []);
+    });
+  }
+
+  function renderResults(results) {
+    resultsBox.innerHTML = '';
+    if (!results.length) {
+      resultsBox.style.display = 'none';
+      return;
+    }
+    results.forEach(function(r) {
+      var item = document.createElement('div');
+      var extra = [r.department, r.year_level].filter(Boolean).join(' — ');
+      item.textContent = r.full_name + ' — ' + r.id_number + (extra ? ' (' + extra + ')' : '') + ' [' + r.role + ']';
+      item.style.cursor = 'pointer';
+      item.style.padding = '8px 10px';
+      item.addEventListener('mouseenter', function() { item.style.background = 'var(--border-soft)'; });
+      item.addEventListener('mouseleave', function() { item.style.background = ''; });
+      item.addEventListener('click', function() { selectResult(r); });
+      resultsBox.appendChild(item);
+    });
+    resultsBox.style.display = 'block';
+  }
+
+  function selectResult(r) {
+    idField.value = r.id;
+    searchInput.value = r.full_name + ' — ' + r.id_number;
+    resultsBox.style.display = 'none';
+    resultsBox.innerHTML = '';
+  }
+
+  searchInput.addEventListener('input', function() {
+    idField.value = '';
+    var q = searchInput.value.trim();
+    clearTimeout(debounceTimer);
+    if (q.length < 2) { resultsBox.style.display = 'none'; return; }
+    debounceTimer = setTimeout(function() { doSearch(q); }, 200);
+  });
+  document.addEventListener('click', function(e) {
+    if (!resultsBox.contains(e.target) && e.target !== searchInput) resultsBox.style.display = 'none';
+  });
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,11 @@
+{# PC badge colours for pages and modals outside PC Power Status (same classes). #}
+<style>
+  .pc-badges{ display:inline-flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .pc-badges .ld-pill, .pcc-pill.ld-pill{ font-size:10.5px; font-weight:700; padding:4px 10px; border-radius:6px; white-space:nowrap; display:inline-block; }
+  .ld-pill.online-conn{ background:transparent; color:var(--green); box-shadow:inset 0 0 0 1px var(--green); }
+  .pc-badges .ld-pill.online{ background:var(--green); color:#fff; }
+  .pc-badges .ld-pill.in_use{ background:var(--amber); color:#0a0e12; }
+  .pc-badges .ld-pill.offline{ background:var(--red); color:#fff; }
+  .ld-pill.maintenance{ background:var(--maintenance); color:#0a0e12; }
+  .ld-pill.issue{ background:var(--purple); color:#fff; }
+</style>

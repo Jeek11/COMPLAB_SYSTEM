@@ -1,0 +1,405 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{% if object %}Edit Equipment{% else %}Add Equipment{% endif %}{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>{% if object %}Edit equipment{% else %}Add equipment{% endif %}</h1>
+    {% if object %}<div class="sub">{{ object }}</div>{% endif %}
+  </div>
+</div>
+
+<style>
+  .inv-fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
+  .inv-fieldset + .inv-fieldset{border-top:1px solid var(--border-soft,#e5eaf2);padding-top:18px}
+  .inv-fieldset legend{font-size:15px;font-weight:750;color:var(--text,#1b2940);padding:0;margin:0 0 7px}
+  .inv-section-description{font-size:12px;color:var(--text-dim,#64748b);margin:0 0 14px;line-height:1.5}
+  .inv-fieldset .form-group--wide{grid-column:1/-1}
+  .inv-quantity-fixed{opacity:.85;cursor:not-allowed;background:var(--bg-soft,#f3f6fb)!important}
+  .inv-quantity-hint{font-size:12px;color:var(--text-dim,#64748b);margin-top:5px;line-height:1.5}
+  .inv-additional-details{border-top:1px solid var(--border-soft,#e5eaf2);padding-top:18px}
+  .inv-additional-details .form-row{margin-top:9px}
+  .inv-summary-hint{font-size:12px;color:var(--text-dim,#64748b);font-weight:400;margin:0 0 5px}
+  .inv-quantity-notice{background:var(--bg-soft,#f3f6fb);border:1px solid var(--border-soft,#e5eaf2);border-radius:8px;padding:8px 11px;margin:4px 0 0;font-size:12px;color:var(--text-dim,#64748b)}
+  .inv-quantity-notice strong{color:var(--text,#1b2940)}
+  .inv-step-panel{border:1px solid var(--border-soft,#dbe4ee);border-radius:12px;padding:16px;margin-bottom:20px;background:var(--bg-soft,#f8faff)}
+  .inv-step-panel h3{font-size:15px;margin:0 0 7px}
+  .inv-step-panel .form-row{margin-top:10px}
+  .inv-step-help{color:var(--text-dim,#64748b);font-size:12px;line-height:1.5}
+  .inv-step-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .inv-step-complete{font-size:12px;color:#137b48;font-weight:600}
+  .inv-step-panel[hidden], .inv-step-fields[hidden]{display:none!important}
+  @media(max-width:590px){.inv-fieldset .form-row{display:grid;grid-template-columns:minmax(0,1fr)}.inv-fieldset .form-row>.form-group{min-width:0}}
+</style>
+
+{# In the modal the card fills the medium (680px) modal; on the full page it keeps a readable width. #}
+<div class="card"{% if not is_modal %} style="max-width:680px"{% endif %}>
+  <form method="post" novalidate id="equipmentForm"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: '{% if object %}Save changes?{% else %}Add this equipment?{% endif %}', text: '{% if object %}Details for this equipment will be updated. Its asset identity and history stay the same.{% else %}A new equipment record will be added.{% endif %}', icon: 'question', confirmButtonText: '{% if object %}Yes, save{% else %}Yes, add{% endif %}', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if not object %}<input type="hidden" name="registration_token" value="{{ registration_token }}">{% endif %}
+    {% if form.non_field_errors %}
+      <div class="form-errors" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <fieldset class="inv-fieldset" aria-describedby="inv-identification-help">
+      <legend>1. Equipment Information</legend>
+      <p class="inv-section-description" id="inv-identification-help">Choose the equipment type (e.g. Monitor) first. Enter a specific name (e.g. Dell 24-inch Monitor). Identifiers and quantity rules adjust automatically.</p>
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.asset_type %}
+        {% include "labs/partials/form_field.html" with field=form.name %}
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="{{ form.asset_tag.id_for_label }}">Asset tag <span data-type-required aria-hidden="true" style="color:var(--red)" hidden>*</span> <span data-type-optional class="inv-optional">(optional)</span></label>
+          {{ form.asset_tag }}
+          {% if form.asset_tag.help_text %}<span class="helptext" id="{{ form.asset_tag.id_for_label }}_help">{{ form.asset_tag.help_text }}</span>{% endif %}
+          {% if form.asset_tag.errors %}<div class="form-errors" role="alert">{{ form.asset_tag.errors|join:" " }}</div>{% endif %}
+        </div>
+        {% include "labs/partials/form_field.html" with field=form.serial_number %}
+      </div>
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.brand %}
+        {% include "labs/partials/form_field.html" with field=form.model_name %}
+      </div>
+    </fieldset>
+
+    <fieldset class="inv-fieldset">
+      <legend>2. Equipment Assignment</legend>
+      <p class="inv-section-description">Select the laboratory. Workstations and custodians are limited to that lab. Custodian stays <strong>No custodian</strong> unless you choose someone.</p>
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.lab %}
+        {% include "labs/partials/form_field.html" with field=form.assigned_pc %}
+      </div>
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.custodian %}
+      </div> 
+      {% if not object %}
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.replacement_for wide=True %}
+      </div>
+      <p class="helptext" id="inv-replacement-empty" role="status" aria-live="polite"{% if not form.no_replacement_candidates %} hidden{% endif %}>No retired equipment is awaiting replacement.</p>
+      <script>
+      /* Replacement For: only retired items of the chosen laboratory + type with
+         no recorded replacement, fetched fresh when the form opens and whenever
+         the laboratory or type changes. The server re-checks on save. */
+      (function () {
+        var select = document.getElementById('{{ form.replacement_for.id_for_label }}');
+        var form = select && select.form;
+        if (!form || form.dataset.replacementInit) return;
+        form.dataset.replacementInit = '1';
+        var lab = form.elements['lab'], type = form.elements['asset_type'];
+        var empty = document.getElementById('inv-replacement-empty');
+        var url = '{% url "inventory_replacement_candidates" %}';
+        var placeholder = select.options.length ? select.options[0].text : 'Not replacing retired equipment';
+        var seq = 0;
+        function refresh() {
+          var mine = ++seq;
+          var params = new URLSearchParams({lab: lab ? lab.value : '', asset_type: type ? type.value : ''});
+          fetch(url + '?' + params.toString(), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(function (data) {
+              if (mine !== seq) return;                /* a newer change already asked */
+              var keep = select.value;
+              select.innerHTML = '';
+              select.add(new Option(placeholder, ''));
+              data.options.forEach(function (o) { select.add(new Option(o.label, String(o.id))); });
+              var still = data.options.some(function (o) { return String(o.id) === keep; });
+              select.value = still ? keep : '';
+              if (empty) {
+                empty.textContent = data.empty_message;
+                empty.hidden = !(data.ready && !data.options.length);
+              }
+            })
+            .catch(function () { /* keep the server-rendered choices */ });
+        }
+        if (lab) lab.addEventListener('change', refresh);
+        if (type) type.addEventListener('change', refresh);
+        refresh();
+      })();
+      </script>
+      <p class="inv-section-description">Optional: link this new equipment to a retired item of the same type and laboratory. Assign it to the previous PC when known. The retired record stays read-only.</p>
+      {% endif %}
+
+    </fieldset>
+
+    <fieldset class="inv-fieldset">
+      <legend>3. Condition &amp; Quantity</legend>
+      <p class="inv-section-description">Condition describes physical state. Operational status is managed by the existing issue and maintenance workflows.</p>
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.condition %}
+        <div class="form-group">
+          <label class="form-label" for="{{ form.quantity.id_for_label }}">Quantity <span aria-hidden="true" style="color:var(--red)">*</span></label>
+          {{ form.quantity }}
+          <div class="inv-quantity-hint" id="inv-quantity-help" aria-live="polite"></div>
+          {% if form.quantity.errors %}<div class="form-errors" role="alert">{{ form.quantity.errors|join:" " }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="inv-quantity-notice" id="inv-tracked-notice" hidden><strong>One item per record.</strong> Each individually tracked item needs its own asset tag. The quantity stays at 1.</div>
+    </fieldset>
+
+    {% if not object %}
+      <section class="inv-step-panel" id="inv-maintenance-step" hidden>
+        <h3>Schedule Maintenance · Fair condition</h3>
+        <p class="inv-step-help">Equipment: <strong class="inv-link-preview">New equipment</strong>. Nothing is written to Maintenance until final registration.</p>
+        <div class="inv-step-fields" id="inv-maintenance-fields">
+          <div class="form-row">
+            {% include "labs/partials/form_field.html" with field=maintenance_step.maintenance_date %}
+            {% include "labs/partials/form_field.html" with field=maintenance_step.maintenance_technician %}
+          </div>
+          <div class="form-row">{% include "labs/partials/form_field.html" with field=maintenance_step.maintenance_problem wide=True %}</div>
+          <div class="form-row">{% include "labs/partials/form_field.html" with field=maintenance_step.maintenance_notes wide=True %}</div>
+          <div class="form-row">{% include "labs/partials/form_field.html" with field=maintenance_step.maintenance_start_now %}</div>
+          <div class="inv-step-actions">
+            <button type="button" class="action-btn primary" data-inv-step-done="fair">Save maintenance details to draft</button>
+            <span class="inv-step-complete" data-inv-complete="fair" hidden>Maintenance step completed — continue the equipment form.</span>
+          </div>
+        </div>
+      </section>
+      <section class="inv-step-panel" id="inv-issue-step" hidden>
+        <h3>Report a New Issue · Damaged condition</h3>
+        <p class="inv-step-help">Equipment: <strong class="inv-link-preview">New equipment</strong>. Laboratory and PC are linked automatically; the report is created only on final Save.</p>
+        <div class="inv-step-fields" id="inv-issue-fields">
+          <div class="form-row">
+            {% include "labs/partials/form_field.html" with field=issue_step.issue_title %}
+            {% include "labs/partials/form_field.html" with field=issue_step.issue_priority %}
+          </div>
+          <div class="form-row">{% include "labs/partials/form_field.html" with field=issue_step.issue_description wide=True %}</div>
+          <div class="form-row">
+            {% include "labs/partials/form_field.html" with field=issue_step.issue_type %}
+            {% include "labs/partials/form_field.html" with field=issue_step.issue_status %}
+          </div>
+          <div class="form-row">{% include "labs/partials/form_field.html" with field=issue_step.issue_assigned_to wide=True %}</div>
+          <div class="inv-step-actions">
+            <button type="button" class="action-btn primary" data-inv-step-done="damaged">Save issue details to draft</button>
+            <span class="inv-step-complete" data-inv-complete="damaged" hidden>Issue step completed — continue the equipment form.</span>
+          </div>
+        </div>
+      </section>
+    {% endif %}
+
+    <fieldset class="inv-fieldset inv-additional-details">
+      <legend>4. Additional Details (optional)</legend>
+      <p class="inv-summary-hint">Date received and notes may be left blank.</p>
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.date_received %}
+      </div>
+      <div class="form-row">
+        {% include "labs/partials/form_field.html" with field=form.notes wide=True %}
+      </div>
+      {% if object %}
+        <p class="inv-summary-hint">Last checked: {% if object.last_checked %}{{ object.last_checked|date:"M j, Y" }}{% else %}Not inspected yet{% endif %}. This date is updated through the inspection checklist, not manually in this form.</p>
+      {% else %}
+        <p class="inv-summary-hint">Last checked is recorded automatically after the first inspection.</p>
+      {% endif %}
+    </fieldset>
+
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary">{% if object %}<svg class="btn-icon"><use href="#icon-save"/></svg> Save changes{% else %}<svg class="btn-icon"><use href="#icon-plus"/></svg> Add equipment{% endif %}</button>
+      <a href="{% url 'inventory' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+/* Convenience only (server re-checks): show lab-matched workstations and
+   eligible custodians without selecting a custodian automatically.
+   Individually tracked equipment has quantity 1. */
+(function () {
+  var form = document.getElementById('equipmentForm');
+  if (!form) return;
+  var lab = form.elements['lab'], pc = form.elements['assigned_pc'], custodian = form.elements['custodian'];
+  var type = form.elements['asset_type'], qty = form.elements['quantity'];
+  var isAdd = {{ object|yesno:"false,true" }};
+  // Example hints only; never auto-populate actual field values.
+  var stepExamples = {
+    maintenance_problem: 'e.g. Clean keyboard and inspect sticky keys',
+    maintenance_notes: 'e.g. Inspect during the morning lab break',
+    issue_title: 'e.g. Monitor does not display an image',
+    issue_description: 'e.g. Screen remains black after powering on'
+  };
+  Object.keys(stepExamples).forEach(function(key) {
+    var el = form.elements[key];
+    if (el && !el.getAttribute('placeholder')) el.setAttribute('placeholder', stepExamples[key]);
+  });
+  var tag = form.elements['asset_tag'];
+  var tagLabel = tag && form.querySelector('label[for="' + tag.id + '"]');
+  var tagRequired = tagLabel && tagLabel.querySelector('[data-type-required]');
+  var tagOptional = tagLabel && tagLabel.querySelector('[data-type-optional]');
+  var quantityHelp = document.getElementById('inv-quantity-help');
+  var trackedNotice = document.getElementById('inv-tracked-notice');
+  // The quantity input stays enabled so the fixed '1' is actually submitted.
+  // Read-only instead of disabled prevents the browser omitting the value.
+  var BULK = 'other';
+  var rememberedBulkQuantity = qty && type && type.value === BULK ? qty.value : null;
+  var previousType = type ? type.value : ''; 
+  function filterByLab() {
+    var id = lab ? lab.value : '';
+    [pc, custodian].forEach(function (sel) {
+      if (!sel) return;
+      Array.prototype.forEach.call(sel.options, function (o) {
+        if (!o.value) return;
+        var other = id && o.dataset.lab && o.dataset.lab !== id && o.dataset.role !== 'admin';
+        o.hidden = !!other; o.disabled = !!other;
+        if (other && o.selected) sel.value = '';
+      });
+    });
+    }
+  function tracked() { return type && type.value && type.value !== BULK; }
+  function syncQuantity() {
+    var oneEach = tracked();
+    if (qty && previousType === BULK && type.value !== BULK) {
+      rememberedBulkQuantity = qty.value;
+    }
+    if (tag) {
+      tag.required = !!oneEach;
+      tag.setAttribute('aria-required', oneEach ? 'true' : 'false');
+    }
+    if (tagRequired) tagRequired.hidden = !oneEach;
+    if (tagOptional) tagOptional.hidden = !!oneEach;
+    if (trackedNotice) trackedNotice.hidden = !oneEach;
+    if (quantityHelp) quantityHelp.textContent = oneEach
+      ? 'Fixed at 1 for individually tracked equipment.'
+      : 'Enter a positive whole number for Other / bulk item.';
+    if (!qty) return;
+    if (oneEach) {
+      qty.value = '1';
+      qty.readOnly = true;
+      qty.setAttribute('aria-readonly', 'true');
+      qty.classList.add('inv-quantity-fixed');
+      qty.setAttribute('aria-label', 'Quantity: 1 (fixed for individually tracked equipment)');
+    } else {
+      qty.readOnly = false;
+      qty.removeAttribute('aria-readonly');
+      qty.classList.remove('inv-quantity-fixed');
+      qty.removeAttribute('aria-label');
+      if (previousType && previousType !== BULK && type && type.value === BULK
+          && rememberedBulkQuantity) qty.value = rememberedBulkQuantity;
+      if (!qty.value || Number(qty.value) < 1) qty.value = '1';
+    }
+    previousType = type ? type.value : '';
+  }
+  if (lab) lab.addEventListener('change', filterByLab);
+  if (type) type.addEventListener('change', syncQuantity);
+  // A conditional step is part of this SAME form: switching steps never
+  // navigates away or discards identification/assignment inputs.
+  var condition = form.elements['condition'];
+  var maintenancePanel = document.getElementById('inv-maintenance-step');
+  var issuePanel = document.getElementById('inv-issue-step');
+  var steps = {fair: maintenancePanel, damaged: issuePanel};
+  var completed = {fair: false, damaged: false};
+  function showStep() {
+    var current = condition ? condition.value : '';
+    Object.keys(steps).forEach(function(name) {
+      var panel = steps[name];
+      if (!panel) return;
+      var active = current === name;
+      panel.hidden = !active;
+      // Hidden steps must not participate in native validation or the final
+      // POST. Otherwise checkValidity() blocks the Add Equipment button even
+      // when all visible fields are complete.
+      Array.prototype.forEach.call(panel.querySelectorAll('input, select, textarea'), function(field) {
+        field.disabled = !active;
+        if (!active) field.setCustomValidity('');
+      });
+    });
+  }
+  function stepInputs(name) {
+    var panel = steps[name];
+    return panel ? Array.prototype.filter.call(panel.querySelectorAll('input, select, textarea'),
+      function(el) {return el.name && el.required && !el.disabled;}) : [];
+  }
+  function validateStep(name) {
+    var fields = stepInputs(name);
+    for (var i=0; i<fields.length; i++) {
+      var el = fields[i];
+      if (!String(el.value || '').trim()) {el.focus();el.setCustomValidity('Complete this field before continuing.');el.reportValidity();return false;}
+      el.setCustomValidity('');
+      if (!el.checkValidity()) {el.reportValidity();return false;}
+    }
+    var today = new Date().toLocaleDateString('en-CA');
+    if (name === 'fair') {
+      var date = form.elements['maintenance_date'];
+      var start = form.elements['maintenance_start_now'];
+      if (start && start.checked && date && date.value !== today) {
+        date.setCustomValidity('For Start Now, choose today.');date.reportValidity();return false;
+      }
+    }
+    return true;
+  }
+  Array.prototype.forEach.call(form.querySelectorAll('[data-inv-step-done]'), function(button){
+    button.addEventListener('click', function(){
+      var name = button.getAttribute('data-inv-step-done');
+      if (validateStep(name)) {
+        completed[name] = true;
+        var text = form.querySelector('[data-inv-complete="' + name + '"]');
+        if (text) text.hidden = false;
+        button.textContent = 'Edit saved draft details';
+        var panel = steps[name];
+        if (panel) panel.setAttribute('data-step-saved', 'true');
+      }
+    });
+  });
+  ['fair','damaged'].forEach(function(name){
+    stepInputs(name).forEach(function(el){el.addEventListener('input',function(){completed[name]=false; var text=form.querySelector('[data-inv-complete="'+name+'"]');if(text)text.hidden=true;el.setCustomValidity('');});});
+  });
+  // On a lab change, hide In-Charges from other labs (backend also validates).
+  function filterStepAssignees() {
+    [form.elements['maintenance_technician'], form.elements['issue_assigned_to']].forEach(function(sel){
+      if (!sel) return;
+      Array.prototype.forEach.call(sel.options, function(o){
+        if (!o.value) return;
+        var hide = !!(lab && lab.value && o.dataset.role === 'incharge' && o.dataset.lab !== lab.value);
+        o.hidden = hide; o.disabled = hide;
+        if (hide && o.selected) sel.value = '';
+      });
+    });
+  }
+  if (lab) lab.addEventListener('change', filterStepAssignees);
+  filterStepAssignees();
+  var startNow = form.elements['maintenance_start_now'];
+  if (startNow) startNow.addEventListener('change',function(){
+    if (startNow.checked) {
+      var date = form.elements['maintenance_date'];
+      if (date) {date.value = new Date().toLocaleDateString('en-CA');date.setCustomValidity('');}
+    }
+  });
+  function updateLinkedAssetPreview(){
+    var name = form.elements['name'];
+    var tag = form.elements['asset_tag'];
+    var labSelected = lab && lab.selectedOptions[0];
+    var pcSelected = pc && pc.selectedOptions[0];
+    var label = ((name && name.value.trim()) || 'New equipment') +
+        (tag && tag.value.trim() ? ' · ' + tag.value.trim() : '') +
+        (labSelected && lab.value ? ' · ' + labSelected.textContent.trim() : '') +
+        (pcSelected && pc.value ? ' · ' + pcSelected.textContent.trim() : ' · No workstation');
+    Array.prototype.forEach.call(form.querySelectorAll('.inv-link-preview'),function(node){node.textContent=label;});
+  }
+  ['name','asset_tag','lab','assigned_pc'].forEach(function(field){
+    var el=form.elements[field];if(el){el.addEventListener('input',updateLinkedAssetPreview);el.addEventListener('change',updateLinkedAssetPreview);}
+  });
+  updateLinkedAssetPreview();
+  if (condition) condition.addEventListener('change',showStep);
+  ['maintenance_date', 'maintenance_start_now'].forEach(function(fieldName) {
+    var field = form.elements[fieldName];
+    if (field) {
+      field.addEventListener('input', function() { field.setCustomValidity(''); });
+      field.addEventListener('change', function() { field.setCustomValidity(''); });
+    }
+  });
+  // Apply validation before the existing SweetAlert confirmation handler.
+  form.addEventListener('submit', function(event){
+    if (!isAdd) return;
+    var current = condition && condition.value;
+    if (current === 'fair' || current === 'damaged') {
+      if (!validateStep(current)) {event.preventDefault();event.stopImmediatePropagation();return;}
+    }
+  }, true);
+  filterByLab();
+  syncQuantity();
+  showStep();
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{% if object %}Edit Roster{% else %}New Class Roster{% endif %}{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>{% if object %}Edit roster{% else %}New class roster{% endif %}</h1>
+  </div>
+</div>
+
+<div class="card" style="max-width:640px">
+  <form method="post" novalidate
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: '{% if object %}Save changes?{% else %}Create this roster?{% endif %}', text: '{% if object %}Details for this roster will be updated.{% else %}A new roster will be created — you can add students on the next page.{% endif %}', icon: 'question', confirmButtonText: '{% if object %}Yes, save{% else %}Yes, create{% endif %}', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="form-errors">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.course_code.id_for_label }}">Course code</label>
+        {{ form.course_code }}
+        <span class="helptext">{{ form.course_code.help_text }}</span>
+        {% if form.course_code.errors %}<div class="form-errors">{{ form.course_code.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.section.id_for_label }}">Section</label>
+        {{ form.section }}
+        <span class="helptext">{{ form.section.help_text }}</span>
+        {% if form.section.errors %}<div class="form-errors">{{ form.section.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.subject.id_for_label }}">Course / Subject</label>
+      {{ form.subject }}
+      <span class="helptext">{{ form.subject.help_text }}</span>
+      {% if form.subject.errors %}<div class="form-errors">{{ form.subject.errors|join:", " }}</div>{% endif %}
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.lab.id_for_label }}">Laboratory room</label>
+        {{ form.lab }}
+        {% if form.lab.errors %}<div class="form-errors">{{ form.lab.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        {% if form.instructor_locked %}
+          {# Instructors can't choose or change a roster's instructor (only Admin / Lab In-Charge). #}
+          <span class="form-label">Instructor</span>
+          <div class="static-value">{{ form.instance.instructor.display_name|default:"—" }}</div>
+        {% else %}
+          <label class="form-label" for="{{ form.instructor.id_for_label }}">Instructor</label>
+          {{ form.instructor }}
+          {% if form.instructor.errors %}<div class="form-errors">{{ form.instructor.errors|join:", " }}</div>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.semester.id_for_label }}">Semester</label>
+        {{ form.semester }}
+        {% if form.semester.errors %}<div class="form-errors">{{ form.semester.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.academic_year.id_for_label }}">Academic year</label>
+        {{ form.academic_year }}
+        {% if form.academic_year.errors %}<div class="form-errors">{{ form.academic_year.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Meeting day(s)</label>
+      <div style="display:flex; flex-wrap:wrap; gap:12px; padding:8px 0;">
+        {% for checkbox in form.schedule_days %}
+          <label class="roster-day-option" data-day="{{ checkbox.data.value }}" style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:400; cursor:pointer;">
+            {{ checkbox.tag }} {{ checkbox.choice_label }}
+          </label>
+        {% endfor %}
+      </div>
+      <div class="form-help" id="roster-lab-hours" style="display:none;"></div>
+      {% if form.schedule_days.errors %}<div class="form-errors">{{ form.schedule_days.errors|join:", " }}</div>{% endif %}
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.schedule_start_time.id_for_label }}">Start time</label>
+        {{ form.schedule_start_time }}
+        {% if form.schedule_start_time.errors %}<div class="form-errors">{{ form.schedule_start_time.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.schedule_end_time.id_for_label }}">End time</label>
+        {{ form.schedule_end_time }}
+        {% if form.schedule_end_time.errors %}<div class="form-errors">{{ form.schedule_end_time.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="{{ form.schedule_valid_from.id_for_label }}">Schedule valid from</label>
+        {{ form.schedule_valid_from }}
+        {% if form.schedule_valid_from.help_text %}<span class="helptext">{{ form.schedule_valid_from.help_text }}</span>{% endif %}
+        {% if form.schedule_valid_from.errors %}<div class="form-errors">{{ form.schedule_valid_from.errors|join:", " }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="{{ form.schedule_valid_until.id_for_label }}">Schedule valid until</label>
+        {{ form.schedule_valid_until }}
+        {% if form.schedule_valid_until.errors %}<div class="form-errors">{{ form.schedule_valid_until.errors|join:", " }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="form-group" id="roster-availability-wrap" style="display:none;">
+      <label class="form-label">Existing schedule (occupied slots)</label>
+      <div id="roster-availability-panel" style="font-size:12.5px; color:#666; border:1px solid #e2e2e2; border-radius:8px; padding:10px 12px;"></div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
+      {{ form.status }}
+      {% if form.status.errors %}<div class="form-errors">{{ form.status.errors|join:", " }}</div>{% endif %}
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary">{% if object %}<svg class="btn-icon"><use href="#icon-save"/></svg> Save changes{% else %}<svg class="btn-icon"><use href="#icon-plus"/></svg> Create roster{% endif %}</button>
+    <a href="{% if object %}{% url 'roster_detail' object.pk %}{% else %}{% url 'roster_list' %}{% endif %}" class="action-btn"
+   onclick="if (this.closest('#appModalBody')) { event.preventDefault(); closeAppModal(); }"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var labSel = document.getElementById('{{ form.lab.id_for_label }}');
+  var instructorSel = document.getElementById('{{ form.instructor.id_for_label }}');
+  var sectionInput = document.getElementById('{{ form.section.id_for_label }}');
+  var wrap = document.getElementById('roster-availability-wrap');
+  var panel = document.getElementById('roster-availability-panel');
+  var excludePk = '{% if object %}{{ object.pk }}{% endif %}';
+  var checkUrl = '{% url "roster_check_availability" %}';
+  var debounceTimer = null;
+
+  function renderGroup(title, items) {
+    if (!items || !items.length) return '';
+    var rows = items.map(function (r) {
+      return '<div style="padding:4px 0; border-top:1px solid #eee;">' +
+        '<strong>' + r.name + '</strong> — ' + r.days.join(', ') + ' · ' + r.start + '–' + r.end +
+        (r.approval_status === 'pending' ? ' <span style="color:#c98a1a;">(pending)</span>' : '') +
+        '</div>';
+    }).join('');
+    return '<div style="margin-bottom:8px;"><div style="font-weight:600; color:#333;">' + title + '</div>' + rows + '</div>';
+  }
+
+  // Operating days of the selected lab (hint only — the server rejects a
+  // closed meeting day on submit). Closed days are dimmed, never disabled,
+  // so an already-checked day is still posted and reported back clearly.
+  var hoursEl = document.getElementById('roster-lab-hours');
+  function showLabHours(info) {
+    var options = document.querySelectorAll('.roster-day-option');
+    options.forEach(function (opt) {
+      var closed = !!info && info.days.indexOf(opt.getAttribute('data-day')) === -1;
+      opt.style.opacity = closed ? '0.45' : '';
+      opt.title = closed ? 'The selected laboratory is closed on this day' : '';
+    });
+    if (!hoursEl) return;
+    if (!info) { hoursEl.style.display = 'none'; hoursEl.textContent = ''; return; }
+    hoursEl.textContent = info.name + ' is open ' + info.label + '. Meeting days must be operating days.';
+    hoursEl.style.display = '';
+  }
+
+  function refresh() {
+    var lab = labSel ? labSel.value : '';
+    if (!lab) showLabHours(null);
+    var instructor = instructorSel ? instructorSel.value : '';
+    var section = sectionInput ? sectionInput.value.trim() : '';
+    if (!lab && !instructor && !section) { wrap.style.display = 'none'; return; }
+
+    var params = new URLSearchParams();
+    if (lab) params.set('lab', lab);
+    if (instructor) params.set('instructor', instructor);
+    if (section) params.set('section', section);
+    if (excludePk) params.set('exclude', excludePk);
+
+    fetch(checkUrl + '?' + params.toString())
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        showLabHours(data.lab_hours);
+        var html = renderGroup('Laboratory', data.lab_schedule) +
+                    renderGroup('Instructor', data.instructor_schedule) +
+                    renderGroup('Section', data.section_schedule);
+        if (!html) {
+          html = '<span style="color:#2ea36c;">No existing schedule found — this looks free.</span>';
+        }
+        panel.innerHTML = html;
+        wrap.style.display = '';
+      })
+      .catch(function () { wrap.style.display = 'none'; });
+  }
+
+  [labSel, instructorSel].forEach(function (el) {
+    if (el) el.addEventListener('change', refresh);
+  });
+  if (sectionInput) {
+    sectionInput.addEventListener('input', function () {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(refresh, 300);
+    });
+  }
+  refresh();
+})();
+</script>
+
+{% endblock %}

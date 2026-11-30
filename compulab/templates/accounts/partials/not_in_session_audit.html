@@ -1,0 +1,23 @@
+{% load pc_lifecycle %}
+{% if entries %}
+<div class="card" style="margin-top:12px; border-left:3px solid var(--amber); padding:14px;" aria-label="Not in session access records">
+  <div class="section-title" style="margin-bottom:4px;">Not in session <span class="status-pill pill-in_progress">{{ entries|length }} flagged login{{ entries|length|pluralize }}</span></div>
+  <p class="sub" style="margin:0 0 10px;">PC access was allowed. These users were not enrolled in the instructor's roster at the time of login. They are not counted as roster attendance.</p>
+  <div style="width:100%; overflow-x:auto;">
+    <table class="table" style="min-width:680px;">
+      <thead><tr><th>Login timestamp</th><th>User ID / Guest</th><th>PC</th><th>Status</th><th>Instructor / Session details</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td style="white-space:nowrap;">{{ entry.created_at|date:"M d, Y g:i:s A" }}</td>
+          <td>{{ entry.identifier }}</td>
+          <td>{{ entry.pc.pc_id }}{{ entry.pc|pc_badge }} <span class="helptext">({{ entry.pc.lab.name }})</span></td>
+          <td><span class="status-pill pill-in_progress">Not in session</span></td>
+          <td style="font-size:12px;">{{ entry.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}

@@ -1,0 +1,2 @@
+{# Lab In-Charge: their own lab as plain text in place of the Lab filter (no other labs, no "All labs"). #}
+<div class="form-control locked-lab-field" aria-readonly="true" title="Your laboratory">{% if locked_lab %}{{ locked_lab.name }}{% else %}No laboratory assigned{% endif %}</div>

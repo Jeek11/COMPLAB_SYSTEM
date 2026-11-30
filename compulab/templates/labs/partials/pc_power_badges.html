@@ -1,0 +1,16 @@
+{% comment %}
+  PC Power Status, STATUS cell (lines 1 and 2 of the stack; line 3, the
+  connection detail, follows in pc_status.html).
+    1. Main state ONLY, one solid pill: Offline / Blocked / In Use / Available
+       (Blocked keeps its reason in the tooltip and its existing colour).
+    2. Flags, outlined + tinted chips in ONE row, by severity: missing /
+       unavailable required component (links to the PC's Linked equipment
+       modal; "Missing required keyboard" is shown as "Missing keyboard", full
+       text in the tooltip) -> Has issue -> Maintenance. dashboard.js
+       fitFlags() collapses them to the first 2 + "+N" when they don't fit.
+  Display only: the states / flags themselves come from labs.pc_monitor,
+  labs.pc_state.workstation_indicators and labs.pc_restrictions.component_gaps.
+  static/js/dashboard.js renderBadges() builds exactly the same markup on every
+  auto-refresh and "Check now".
+{% endcomment %}<div class="pc-badges" data-role="pc-badges">{% if pc.status == 'offline' %}<span class="ld-pill offline">Offline</span>{% elif pc.availability == 'maintenance' %}<span class="ld-pill maintenance" title="Blocked (maintenance)">Blocked</span>{% elif pc.availability == 'issue' %}<span class="ld-pill issue" title="Blocked (issue)">Blocked</span>{% elif pc.status == 'in_use' %}<span class="ld-pill in_use">In Use</span>{% else %}<span class="ld-pill online">Available</span>{% endif %}</div>
+<div class="pc-flags" data-role="pc-flags"{% if not pc.restriction_badges and not pc.has_issue and not pc.has_maintenance %} hidden{% endif %}>{% for badge in pc.restriction_badges %}<a href="{% url 'pc_linked_equipment' pc.pk %}" class="ld-ind eq-restrict js-modal-link" title="{{ badge.label }}. {{ badge.title }} Click to view {{ pc.pc_id }}'s linked equipment.">{{ badge.label|cut:"required " }}</a>{% endfor %}{% if pc.has_issue %}<span class="ld-ind eq-issue" title="{{ pc.issue_title }}">Has issue{% if pc.issue_count > 1 %} · {{ pc.issue_count }}{% endif %}</span>{% endif %}{% if pc.has_maintenance %}<span class="ld-ind eq-maint" title="{{ pc.maintenance_title }}">Maintenance{% if pc.maintenance_count > 1 %} · {{ pc.maintenance_count }}{% endif %}</span>{% endif %}</div>

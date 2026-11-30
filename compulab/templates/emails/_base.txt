@@ -1,0 +1,25 @@
+{% autoescape off %}{% comment %}
+Plain-text twin of emails/_base.html: same content, same order, no HTML.
+notifications.email_content.clean_text() removes the extra blank lines.
+{% endcomment %}{% block heading %}{{ title }}{% endblock %}
+{% block subtitle %}{{ subtitle }}{% endblock %}
+
+{% firstof greeting_name user.first_name as greeting %}Hello{% if greeting %} {{ greeting }}{% endif %},
+
+{% block message %}{{ message }}{% endblock %}
+
+{% block card %}{% if card %}{% if card.title %}{{ card.title }}
+{% endif %}{% for label, value in card.rows %}{{ label }}: {{ value }}
+{% endfor %}{% if card.text %}{{ card.text }}
+{% endif %}{% endif %}{% endblock %}
+
+{% block code %}{% if code %}Reservation code: {{ code }}{% endif %}{% endblock %}
+
+{% block button %}{% if button %}{{ button.label }}: {{ button.url }}{% endif %}{% endblock %}
+
+{% block note %}{{ note }}{% endblock %}
+
+--
+CompuLab · Danao Technological College
+You're receiving this because you have a CompuLab account. This is an automated message, so please don't reply.
+{% endautoescape %}

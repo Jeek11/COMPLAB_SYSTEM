@@ -1,0 +1,36 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Remove Item{% endblock %}
+
+{% block content %}
+{# modal header band hints (hidden; read by appModalDecorate in base.html) #}
+<div hidden data-modal-kind="confirm"></div>
+
+<div class="page-header">
+  <div>
+    <h1>Remove inventory item</h1>
+    <div class="sub">This action cannot be undone</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:480px">
+  <p style="font-size:13px; margin-bottom:20px; line-height:1.6;">
+    Are you sure you want to remove <strong>{{ item.name }}</strong> from {{ item.lab.name }}'s inventory?
+  </p>
+  <p style="font-size:13px; margin-bottom:20px; line-height:1.6; color:var(--red);">
+    This also permanently deletes {{ maint_count }} maintenance record{{ maint_count|pluralize }}
+    and {{ issue_count }} reported issue{{ issue_count|pluralize }}.
+  </p>
+  <p style="font-size:12.5px; margin-bottom:20px; line-height:1.6; color:var(--text-dim);">
+    To take it out of use but keep its history, set its status to <strong>Retired</strong> on the
+    <a href="{% url 'inventory_status_list' %}">Equipment Status</a> page instead.
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-actions">
+      <button type="submit" class="action-btn danger"><svg class="btn-icon"><use href="#icon-trash"/></svg> Yes, delete permanently</button>
+      <a href="{% url 'inventory' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

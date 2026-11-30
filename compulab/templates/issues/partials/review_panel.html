@@ -1,0 +1,148 @@
+{% comment %}
+Review of a report that is Pending confirmation (Admin / that lab's In-Charge).
+Confirm (with corrections, the equipment decision and "Block this PC?") or
+Reject (reason required). The server re-checks everything (issues/review.py).
+Needs `issue`, `can_review`, `review` (IssueDetailView).
+{% endcomment %}
+<div class="card ir-review" id="review">
+  <div class="section-title">Review this report <span class="status-pill pill-pending">Pending confirmation</span></div>
+  {% if not can_review %}
+    <p class="helptext" style="margin:0">Waiting for the Admin or this laboratory's In-Charge to confirm or reject it.</p>
+  {% else %}
+  <p class="helptext" style="margin:0 0 12px">Nothing changes in Inventory, Equipment Status or PC Power Status until you confirm. Correct the details if needed.</p>
+  <form method="post" action="{% url 'issue_confirm' issue.pk %}" class="ir-review-form" id="irReviewForm-{{ issue.pk }}"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Confirm this report?', text: 'It becomes an official issue and the reporter is notified.', icon: 'question', confirmButtonText: 'Yes, confirm'}); return false;">
+    {% csrf_token %}
+    <div class="ir-review-grid">
+      {% if review.labs %}
+      <div class="form-group">
+        <label class="form-label" for="rv-lab">Lab</label>
+        <select name="lab" id="rv-lab" class="form-control">
+          {% for lab in review.labs %}<option value="{{ lab.pk }}" {% if lab.pk == issue.lab_id %}selected{% endif %}>{{ lab.name }}</option>{% endfor %}
+        </select>
+        <span class="helptext">Changing the lab: confirm with the PC and equipment left empty, or pick them after reopening.</span>
+      </div>
+      {% endif %}
+      <div class="form-group">
+        <label class="form-label" for="rv-pc">PC</label>
+        <select name="pc" id="rv-pc" class="form-control">
+          <option value="">No specific PC</option>
+          {% for pc in review.pcs %}<option value="{{ pc.pk }}" {% if pc.pk == issue.pc_id %}selected{% endif %}>{{ pc.pc_id }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <span class="form-label">Kind</span>
+        {% for value, label in review.kinds %}<label class="ir-inline"><input type="radio" name="issue_kind" value="{{ value }}" {% if issue.issue_kind == value %}checked{% endif %}> {{ label }}</label>{% endfor %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rv-priority">Priority</label>
+        <select name="priority" id="rv-priority" class="form-control">
+          {% for value, label in review.priorities %}<option value="{{ value }}" {% if issue.priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rv-type">Type</label>
+        <select name="issue_type" id="rv-type" class="form-control">
+          {% for value, label in review.types %}<option value="{{ value }}" {% if issue.issue_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="ir-review-equipment" data-kind-section="equipment">
+      {% if issue.is_unregistered_equipment %}
+        <div class="form-group">
+          <span class="form-label">Equipment named in the report</span>
+          <div><strong>{{ issue.reported_equipment_name }}</strong>{% if issue.reported_equipment_category %} · {{ issue.reported_equipment_category_label }}{% endif %} <span class="mi-noinv">Not in inventory</span></div>
+          <span class="helptext">Decide what it is before confirming. A report links to one equipment record only.</span>
+        </div>
+        <label class="ir-choice"><input type="radio" name="equipment_action" value="link" {% if review.similar %}checked{% endif %}> <strong>Link to existing equipment</strong></label>
+        <div class="ir-choice-body" data-action="link">
+          <select name="asset" class="form-control" aria-label="Existing equipment">
+            <option value="">Choose equipment</option>
+            {% if review.similar %}<optgroup label="Likely matches">{% for item in review.similar %}<option value="{{ item.pk }}">{{ item }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+            <optgroup label="All equipment in this lab">{% for item in review.items %}<option value="{{ item.pk }}">{{ item }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}</option>{% endfor %}</optgroup>
+          </select>
+        </div>
+        {% if review.can_register %}
+        <label class="ir-choice"><input type="radio" name="equipment_action" value="register"> <strong>Register as new equipment</strong></label>
+        <div class="ir-choice-body" data-action="register">
+          {% if review.similar %}<p class="helptext" style="color:var(--amber)">Similar items already exist here: {% for item in review.similar %}{{ item }}{% if item.assigned_pc %} ({{ item.assigned_pc.pc_id }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}. Link one of them if it is the same equipment.</p>
+          <label class="ir-inline"><input type="checkbox" name="confirm_duplicate" value="yes"> Register anyway (it is a different item)</label>{% endif %}
+          <div class="ir-review-grid">
+            <div class="form-group"><label class="form-label" for="rv-reg-name">Equipment name</label>
+              <input type="text" name="reg-name" id="rv-reg-name" class="form-control" maxlength="120" value="{{ issue.reported_equipment_name }}"></div>
+            <div class="form-group"><label class="form-label" for="rv-reg-type">Equipment type</label>
+              <select name="reg-asset_type" id="rv-reg-type" class="form-control">
+                {% for value, label in review.asset_types %}<option value="{{ value }}" {% if issue.reported_equipment_category == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select></div>
+            <div class="form-group"><label class="form-label" for="rv-reg-tag">Asset tag</label>
+              <input type="text" name="reg-asset_tag" id="rv-reg-tag" class="form-control" maxlength="50">
+              <span class="helptext">Must be unique; required for PC components.</span></div>
+            <div class="form-group"><label class="form-label" for="rv-reg-condition">Condition</label>
+              <select name="reg-condition" id="rv-reg-condition" class="form-control">
+                {% for value, label in review.conditions %}<option value="{{ value }}" {% if value == 'damaged' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select></div>
+          </div>
+          <span class="helptext">Registered in {{ issue.lab.name }} on the PC chosen above.</span>
+        </div>
+        {% endif %}
+        <label class="ir-choice"><input type="radio" name="equipment_action" value="general"> <strong>Not equipment: confirm as a General issue</strong></label>
+      {% else %}
+        <div class="form-group">
+          <label class="form-label" for="rv-asset">Affected equipment</label>
+          <select name="asset" id="rv-asset" class="form-control">
+            <option value="">The PC itself / not sure</option>
+            {% for item in review.items %}<option value="{{ item.pk }}" {% if item.pk == issue.asset_id %}selected{% endif %}>{{ item }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}</option>{% endfor %}
+          </select>
+          <span class="helptext">Link the specific component if you know it; it must be on the chosen PC.</span>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="form-group ir-block-choice">
+      <span class="form-label">Block this PC from use?</span>
+      <label class="ir-inline"><input type="radio" name="block_pc" value="no" checked> No, it can still be used</label>
+      <label class="ir-inline"><input type="radio" name="block_pc" value="yes"> Yes, block it</label>
+      <span class="helptext">A blocked PC can't be reserved or allocated, students see a message on its lock screen, and PC Power Status shows it as Blocked. You can unblock it any time.{% if issue.pc_usable_hint %} The reporter said the PC is <strong>{% if issue.pc_usable_hint == 'no' %}not usable{% else %}still usable{% endif %}</strong>.{% endif %}</span>
+    </div>
+    <div class="form-actions" style="justify-content:flex-start">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Confirm report</button>
+    </div>
+  </form>
+
+  <form method="post" action="{% url 'issue_reject' issue.pk %}" class="ir-reject-form"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Reject this report?', text: 'The reporter will see your reason. Nothing changes in Inventory or PC status.', icon: 'warning', confirmButtonText: 'Yes, reject'}); return false;">
+    {% csrf_token %}
+    <div class="form-group">
+      <label class="form-label" for="rv-reason">Reason for rejecting <span class="ir2-req">*</span></label>
+      <textarea name="rejection_reason" id="rv-reason" class="form-control" rows="2" required maxlength="2000" placeholder="e.g. Already fixed; duplicate of another report; not a lab problem"></textarea>
+    </div>
+    <div class="form-actions" style="justify-content:flex-start">
+      <button type="submit" class="action-btn danger"><svg class="btn-icon"><use href="#icon-x"/></svg> Reject report</button>
+    </div>
+  </form>
+  <style>
+    .ir-review-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px 14px; }
+    .ir-inline { display:inline-flex; align-items:center; gap:6px; margin:4px 14px 4px 0; font-size:13px; cursor:pointer; }
+    .ir-choice { display:flex; align-items:center; gap:8px; margin:10px 0 6px; font-size:13px; cursor:pointer; }
+    .ir-choice-body { margin:0 0 6px 24px; }
+    .ir-reject-form { margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+    .ir-review .mi-noinv { display:inline-block; margin-left:4px; padding:0 6px; border-radius:999px; font-size:10px; font-weight:600; background:rgba(242,169,59,.16); color:var(--amber,#b7791f); }
+  </style>
+  <script>
+  (function () {
+    var f = document.getElementById('irReviewForm-{{ issue.pk }}');
+    if (!f) return;
+    var equip = f.querySelector('[data-kind-section="equipment"]');
+    function sync() {
+      var kind = f.querySelector('input[name="issue_kind"]:checked');
+      if (equip) equip.hidden = !!kind && kind.value === 'general';
+      var act = f.querySelector('input[name="equipment_action"]:checked');
+      f.querySelectorAll('.ir-choice-body').forEach(function (b) { b.hidden = !act || b.getAttribute('data-action') !== act.value; });
+    }
+    f.addEventListener('change', sync);
+    sync();
+  })();
+  </script>
+  {% endif %}
+</div>

@@ -1,0 +1,54 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Delete User{% endblock %}
+
+{% block content %}
+{# modal header band hints (hidden; read by appModalDecorate in base.html) #}
+<div hidden data-modal-kind="confirm"></div>
+
+<div class="page-header">
+  <div>
+    <h1>Delete user</h1>
+    <div class="sub">This action cannot be undone</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:560px">
+  {% if owned_rosters %}
+    {# Blocked: ClassRoster.instructor is SET_NULL, so the rosters would be left without an owner. #}
+    <p style="font-size:13px; margin-bottom:14px; line-height:1.6;">{{ roster_block_message }}</p>
+    <table class="table" style="margin-bottom:16px;">
+      <thead><tr><th>Roster</th><th>Lab</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for roster in owned_rosters %}
+          <tr>
+            <td>{{ roster.name }}</td>
+            <td>{{ roster.lab.name|default:"—" }}</td>
+            <td>
+              <span class="status-pill pill-{{ roster.approval_status }}">{{ roster.get_approval_status_display }}</span>
+              {% if roster.status != 'active' %}<span class="status-pill pill-{{ roster.status }}">{{ roster.get_status_display }}</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="form-actions">
+      <a href="{% url 'user_reassign_rosters' target_user.pk %}" class="action-btn primary js-modal-link">Reassign rosters</a>
+      <a href="{% url 'users' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  {% else %}
+    <p style="font-size:13px; margin-bottom:20px; line-height:1.6;">
+      Are you sure you want to delete
+      <strong>{{ target_user.display_name }}</strong>
+      ({{ target_user.get_role_display }})? All of their account data will be permanently removed.
+    </p>
+    <form method="post" action="{% url 'user_delete' target_user.pk %}">
+      {% csrf_token %}
+      <div class="form-actions">
+        <button type="submit" class="action-btn danger"><svg class="btn-icon"><use href="#icon-trash"/></svg> Yes, delete user</button>
+        <a href="{% url 'users' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+
+{% endblock %}

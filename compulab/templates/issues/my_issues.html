@@ -1,0 +1,180 @@
+{% extends base_template|default:"base.html" %}
+{% load pc_lifecycle %}
+{% block title %}My issue reports{% endblock %}
+
+{% block content %}
+{% load modal_extras %}{% auto_open_modal 'my_issue_detail' %}{# ?open=<pk> opens that item's modal (notifications) #}
+
+{% if submitted_issue %}
+<style>
+  .mi-banner { display:flex; gap:14px; align-items:flex-start; margin-bottom:14px; padding:14px 16px; border-radius:12px; border:1px solid rgba(52,211,153,.45); border-left:4px solid #34d399; background:rgba(52,211,153,.10); }
+  .mi-banner-icon { flex:none; width:32px; height:32px; border-radius:50%; background:#34d399; color:#06281d; display:flex; align-items:center; justify-content:center; }
+  .mi-banner-icon svg { width:18px; height:18px; stroke:currentColor; stroke-width:2.2; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+  .mi-banner-title { font-size:14px; font-weight:700; color:var(--text); }
+  .mi-banner-text { font-size:12px; color:var(--text-dim); margin-top:3px; line-height:1.5; }
+  .mi-banner-actions { margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  tr.mi-new td { background:rgba(52,211,153,.08); }
+  @media (max-width:640px) { .mi-banner { flex-wrap:wrap; } .mi-banner-actions { margin-left:46px; } }
+</style>
+<div class="mi-banner" role="status" id="miBanner">
+  <span class="mi-banner-icon"><svg class="btn-icon"><use href="#icon-check"/></svg></span>
+  <div>
+    <div class="mi-banner-title">Issue report submitted successfully</div>
+    <div class="mi-banner-text">
+      <strong>#{{ submitted_issue.pk }} &middot; {{ submitted_issue.title }}</strong><br>
+      {{ submitted_issue.lab.name }}{% if submitted_issue.pc %} &middot; {{ submitted_issue.pc.pc_id }}{% endif %}
+      &middot; Status: {{ submitted_issue.get_status_display }}<br>
+      {% if submitted_issue.assigned_technician %}Assigned to {{ submitted_issue.assigned_technician.display_name }}. The Admin and the Lab In-Charge are notified.{% else %}Report sent. The lab staff will review and assign it.{% endif %} You will be notified when its status changes.
+    </div>
+  </div>
+  <div class="mi-banner-actions">
+    <a href="{% url 'my_issue_detail' submitted_issue.pk %}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-eye"/></svg> View report</a>
+    <a href="{% url 'my_issues' %}" class="action-btn small"><svg class="btn-icon"><use href="#icon-x"/></svg> Dismiss</a>
+  </div>
+</div>
+{% endif %}
+{% if submitted_issue %}
+<script>
+(function () {
+  if (window.__miPopupShown) return;
+  window.__miPopupShown = true;
+  var data = {
+    id: "{{ submitted_issue.pk }}",
+    title: "{{ submitted_issue.title|escape|escapejs }}",
+    where: "{{ submitted_issue.lab.name|escape|escapejs }}{% if submitted_issue.pc %} &middot; {{ submitted_issue.pc.pc_id|escape|escapejs }}{% endif %}",
+    sentTo: "{% if submitted_issue.assigned_technician %}Assigned to {{ submitted_issue.assigned_technician.display_name|escape|escapejs }}. The Admin and the Lab In-Charge are notified{% else %}Report sent. The lab staff will review and assign it{% endif %}"
+  };
+  function cleanUrl() {
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.delete('submitted');
+      window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+    } catch (e) {}
+  }
+  function show() {
+    if (typeof Swal === 'undefined') { cleanUrl(); return; }
+    var theme = (typeof compulabSwalTheme === 'function') ? compulabSwalTheme() : {};
+    Swal.fire({
+      icon: 'success',
+      title: 'Issue report submitted!',
+      html: '<div style="text-align:left;font-size:14px;line-height:1.6">' +
+            '<strong>#' + data.id + ' &middot; ' + data.title + '</strong><br>' +
+            data.where + '<br>' +
+            data.sentTo + '.<br>' +
+            '<span style="opacity:.75">You will be notified when its status changes.</span></div>',
+      showCancelButton: true,
+      confirmButtonText: 'View report',
+      cancelButtonText: 'Close',
+      confirmButtonColor: '#34d399',
+      background: theme.background,
+      color: theme.color
+    }).then(function (r) {
+      if (r.isConfirmed) {
+        var link = document.querySelector('#miBanner a.js-modal-link');
+        if (link) link.click();
+      }
+    });
+    cleanUrl();
+  }
+  // The success popup is the only message for a new report (no toast competes with it).
+  window.addEventListener('load', function () { setTimeout(show, 150); });
+})();
+</script>
+{% endif %}
+
+<div class="page-header">
+  <div>
+    <h1>My issue reports</h1>
+    <div class="sub">
+      {{ total_count }} report{{ total_count|pluralize }} ·
+      {{ status_counts.open }} open ·
+      {{ status_counts.assigned }} assigned ·
+      {{ status_counts.in_progress }} in progress ·
+      {{ status_counts.resolved }} resolved
+    </div>
+  </div>
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <style>
+      .mi-export { position: relative; }
+      .mi-export > summary { list-style: none; cursor: pointer; }
+      .mi-export > summary::-webkit-details-marker { display: none; }
+      .mi-export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 170px; padding: 6px;
+                        background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+      .mi-export-menu a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 7px; font-size: 13px; color: var(--text); text-decoration: none; }
+      .mi-export-menu a:hover { background: var(--hover, rgba(0,0,0,.05)); }
+      .mi-export-menu .btn-icon { width: 15px; height: 15px; }
+    </style>
+    <details class="mi-export">{# exports the rows below, with the active status tab #}
+      <summary class="action-btn"><svg class="btn-icon"><use href="#icon-download"/></svg> Export</summary>
+      <div class="mi-export-menu">
+        <a href="{% url 'my_issues_export' %}?{% if selected_status %}status={{ selected_status }}&amp;{% endif %}format=xlsx"><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Excel (.xlsx)</a>
+        <a href="{% url 'my_issues_export' %}?{% if selected_status %}status={{ selected_status }}&amp;{% endif %}format=pdf"><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> PDF</a>
+      </div>
+    </details>
+    <a href="{% url 'issue_create' %}" class="action-btn primary js-modal-link"><svg class="btn-icon"><use href="#icon-plus"/></svg>Report an issue</a>
+  </div>
+</div>
+
+{% include "issues/partials/status_cards.html" with total_sub="All reports" cards_label="My report status summary" %}
+
+<div class="card" style="margin-bottom:14px">
+  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center">
+    <a href="{% url 'my_issues' %}" class="action-btn small {% if not selected_status %}primary{% endif %}">All</a>
+    {% for code, label, count in status_filters %}
+      <a href="?status={{ code }}" class="action-btn small {% if selected_status == code %}primary{% endif %}">{{ label }} ({{ count }})</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  {% if has_own_reports %}{# bulk delete: only their own reports can be removed #}
+  <div class="js-bulk-delete" data-select-reveal data-item-label="report" data-confirm-text="The selected reports will be removed from your list. Admin and Lab In-Charge will still keep a record of them.">
+  <form method="post" action="{% url 'my_issues_bulk_delete' %}" class="js-bulk-delete-form">{% csrf_token %}</form>
+  {% include "partials/bulk_select_all.html" %}
+  {% include "partials/bulk_delete_toolbar.html" %}
+  {% endif %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th class="bulk-select-col"></th>
+        <th>Title</th>
+        <th>Lab</th>
+        <th>Type</th>
+        <th>Priority</th>
+        <th>Status</th>
+        <th>Assigned to</th>
+        <th>Reported</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for issue in issues %}
+        <tr{% if submitted_issue and issue.pk == submitted_issue.pk %} class="mi-new"{% endif %}>
+          <td class="bulk-select-col">{% if issue.reported_by_id == request.user.pk %}<input type="checkbox" class="js-row-check" value="{{ issue.pk }}">{% endif %}</td>
+          <td>{{ issue.title }}{% if issue.assigned_technician_id == request.user.pk %} <span class="status-pill pill-assigned" style="font-size:10px; padding:1px 8px; text-transform:none;">Assigned to you</span>{% endif %}{% if issue.status == 'rejected' %}<div style="font-size:11.5px; color:var(--text-dim); margin-top:2px">Rejected: {{ issue.rejection_reason|truncatechars:120 }}</div>{% endif %}</td>
+          <td>{{ issue.lab.name }}{% if issue.pc %} · {{ issue.pc.pc_id }}{{ issue.pc|pc_badge }}{% endif %}</td>
+          <td>{{ issue.get_issue_type_display }}</td>
+          <td><span class="status-pill pill-{{ issue.priority }}">{{ issue.get_priority_display }}</span></td>
+          <td><span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span></td>
+          <td>{% if issue.assigned_technician_id == request.user.pk %}You{% elif issue.assigned_technician %}{{ issue.assigned_technician.display_name }}{% else %}<span style="color:var(--text-faint)">Not yet assigned</span>{% endif %}</td>
+          <td>{{ issue.created_at|timesince }} ago</td>
+          <td style="white-space:nowrap">
+            <a href="{% url 'my_issue_detail' issue.pk %}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-eye"/></svg> View</a>
+            {% if issue.reported_by_id == request.user.pk %}{# delete only their own reports #}
+            <form method="post" action="{% url 'my_issue_delete' issue.pk %}" style="display:inline"
+                  onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete this report?', text: 'It will be removed from your list. Admin and Lab In-Charge will still keep a record of it.', icon: 'warning', confirmButtonText: 'Yes, delete', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--red').trim()}); return false;">
+              {% csrf_token %}
+              <button type="submit" class="action-btn small danger"><svg class="btn-icon"><use href="#icon-trash"/></svg> Delete</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="9"><p class="empty">{% if selected_status %}No reports with this status.{% else %}You haven't reported any issues yet.{% endif %}</p></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if has_own_reports %}</div>{% endif %}
+</div>
+
+{% endblock %}

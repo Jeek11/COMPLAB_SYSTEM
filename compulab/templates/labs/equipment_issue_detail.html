@@ -1,0 +1,52 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Issue Details{% endblock %}
+
+{% block content %}
+{# modal header band hints (hidden; read by appModalDecorate in base.html) #}
+<div hidden data-modal-kind="detail" data-modal-title="{{ equipment_issue.equipment.name }}" data-modal-meta="{{ equipment_issue.equipment.lab.name }}{% if equipment_issue.reporter %} · {{ equipment_issue.reporter.display_name }}{% endif %} · {{ equipment_issue.date_reported|date:'M j, Y H:i' }}" data-modal-status="{{ equipment_issue.get_status_display }}" data-modal-status-tone="{{ equipment_issue.status }}"></div>
+
+<div class="page-header">
+  <div>
+    <h1>{{ equipment_issue.equipment.name }}</h1>
+    <div class="sub">Reported {{ equipment_issue.date_reported|date:"M d, Y H:i" }}</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:560px">
+  <table class="table">
+    <tr><td>Reporter</td><td>{{ equipment_issue.reporter.get_full_name|default:"—" }}</td></tr>
+    <tr><td>Equipment</td><td>{{ equipment_issue.equipment.name }}</td></tr>
+    <tr><td>Date reported</td><td>{{ equipment_issue.date_reported|date:"M d, Y H:i" }}</td></tr>
+    <tr><td>Status</td><td><span class="status-pill pill-{{ equipment_issue.status }}">{{ equipment_issue.get_status_display }}</span></td></tr>
+  </table>
+
+  <div class="section-title" style="margin-top:18px">Description</div>
+  <p style="font-size:13px; line-height:1.6; color:#444">{{ equipment_issue.description|linebreaks }}</p>
+
+  {% if equipment_issue.status == 'resolved' %}
+    <div class="section-title" style="margin-top:18px">Resolution notes</div>
+    <p style="font-size:13px; line-height:1.6; color:#444">{{ equipment_issue.resolution_notes|linebreaks }}</p>
+    <p style="font-size:12px; color:#888">Resolved {{ equipment_issue.resolved_at|date:"M d, Y H:i" }}</p>
+  {% else %}
+    <div class="section-title" style="margin-top:18px">Resolve this issue</div>
+    <form method="post" action="{% url 'equipment_issue_resolve' equipment_issue.pk %}"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Mark as resolved?', text: 'This equipment issue will be marked as resolved.', icon: 'question', confirmButtonText: 'Yes, mark resolved', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="resolution_notes">Resolution notes</label>
+        <textarea name="resolution_notes" id="resolution_notes" class="form-control" rows="4" placeholder="What was done to resolve this?" required></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Mark as resolved</button>
+      </div>
+    </form>
+  {% endif %}
+
+  {% if not is_modal %}{# in a modal the header X closes it #}
+  <div class="form-actions" data-modal-footer style="margin-top:20px">
+    <a href="{% url 'equipment_issues' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to reported issues</a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

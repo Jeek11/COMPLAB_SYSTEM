@@ -1,0 +1,208 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Lab Utilization Report{% endblock %}
+
+{% block content %}
+{% comment %}
+Lab Utilization Report: how many of the lab's operating hours were booked in
+the applied period. Every figure comes from labs.reports._lab_utilization_data
+(the same data the PDF / Excel exports use). One lab (a Lab In-Charge, or an
+Admin who picked a lab) -> Booking Summary + Busiest Hours side by side;
+Admin, all labs -> comparison table.
+{% endcomment %}
+<style>
+.lu{ --lu-teal:#0F766E; --lu-track:#CCFBF1; }
+.lu-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px 16px; flex-wrap:wrap; margin-bottom:14px; }
+.lu-head h1{ margin:0; }
+.lu-head .sub{ margin-top:4px; font-size:13px; color:var(--text-dim); overflow-wrap:anywhere; }
+.lu-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+.lu-actions .action-btn[aria-disabled="true"]{ opacity:.5; pointer-events:none; }
+.lu-filters{ display:flex; align-items:flex-end; gap:10px 12px; flex-wrap:wrap; }
+.lu-filters .form-group{ margin:0; min-width:150px; flex:0 1 190px; }
+.lu-filters .form-label{ margin-bottom:4px; }
+.lu-error{ margin:12px 0 0; padding:10px 12px; border-radius:10px; border:1px solid rgba(220,38,38,.35);
+  background:rgba(220,38,38,.08); color:var(--red); font-size:13px; font-weight:500; }
+
+/* Booking Summary | Busiest Hours: same edges as the filter card above */
+.lu-row{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.lu-row > .card{ margin:0; min-width:0; }
+.lu-panel-title{ font-size:14px; font-weight:700; margin:0 0 12px; color:var(--text); }
+.lu-figure{ margin:0; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; color:var(--text); }
+.lu-figure strong{ font-family:'Space Grotesk',sans-serif; font-size:40px; line-height:1; font-weight:700; color:var(--lu-teal); }
+.lu-figure span{ font-size:16px; font-weight:600; }
+.lu-bar{ height:8px; border-radius:6px; background:var(--lu-track); overflow:hidden; margin:14px 0 14px; }
+.lu-bar > span{ display:block; height:100%; min-width:2px; border-radius:6px; background:var(--lu-teal); }
+.lu-stats{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin:0; }
+.lu-stats div{ min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:10px; }
+.lu-stats dt{ font-size:12px; font-weight:600; color:var(--text-dim); margin:0; }
+.lu-stats dd{ margin:2px 0 0; font-size:20px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; }
+.lu-stats dd small{ display:block; font-size:12px; font-weight:500; color:var(--text-dim); }
+.lu-empty{ margin:12px 0 0; font-size:14px; color:var(--text); }
+.lu-explain{ margin:10px 0 0; font-size:13.5px; line-height:1.5; color:var(--text); }
+.lu-how{ margin-top:14px; font-size:13px; color:var(--text-dim); }
+.lu-how summary{ cursor:pointer; font-weight:600; color:var(--blue); }
+.lu-how summary:focus-visible{ outline:2px solid var(--blue); outline-offset:2px; border-radius:4px; }
+.lu-how p{ margin:8px 0 0; line-height:1.5; }
+.lu-muted{ margin:0 0 10px; font-size:12.5px; line-height:1.45; color:var(--text-dim); }
+.lu-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+.lu-table th{ text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim);
+  padding:6px 10px; border-bottom:1px solid var(--border); }
+.lu-table td{ padding:8px 10px; border-bottom:1px solid var(--border-soft, var(--border)); }
+.lu-table td.num, .lu-table th.num{ text-align:right; font-variant-numeric:tabular-nums; }
+.lu-busy-list{ margin:0; padding:0; list-style:none; font-size:12.5px; }
+.lu-note{ font-size:12px; color:var(--text-dim); margin:12px 0 0; }
+@media (max-width:900px){ .lu-row{ grid-template-columns:minmax(0,1fr); } }   /* summary first, then busiest */
+@media (max-width:560px){
+  .lu-filters .form-group{ flex:1 1 120px; min-width:0; }   /* From and To share a row */
+  .lu-filters .lu-apply{ flex:1 1 100%; }
+  .lu-filters .lu-apply .action-btn{ width:100%; justify-content:center; }
+  .lu-figure strong{ font-size:34px; }
+  .lu-stats{ grid-template-columns:minmax(0,1fr); }
+  .lu-stats div{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .lu-stats dd{ font-size:17px; text-align:right; }
+}
+</style>
+
+<div class="lu">
+  {# ---- header: title, lab + applied period (shown once), actions ---- #}
+  <div class="lu-head">
+    <div>
+      <h1>Lab Utilization Report</h1>
+      <div class="sub">
+        {% if rows|length == 1 %}{{ rows.0.lab.name }}{% elif lab_locked %}{{ locked_lab.name|default:"No laboratory assigned" }}{% else %}All laboratories{% endif %}
+        &middot; {{ period_label }}
+      </div>
+    </div>
+    <div class="lu-actions">
+      <a href="{% url 'analytics' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to Reports</a>
+      <a href="{% url 'report_lab_utilization_export' %}?date_from={{ date_from|date:'Y-m-d' }}&amp;date_to={{ date_to|date:'Y-m-d' }}{% if selected_lab and not lab_locked %}&amp;lab={{ selected_lab }}{% endif %}&amp;format=pdf"
+         class="action-btn"{% if error %} aria-disabled="true" tabindex="-1"{% endif %}><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> Export PDF</a>
+      <a href="{% url 'report_lab_utilization_export' %}?date_from={{ date_from|date:'Y-m-d' }}&amp;date_to={{ date_to|date:'Y-m-d' }}{% if selected_lab and not lab_locked %}&amp;lab={{ selected_lab }}{% endif %}&amp;format=excel"
+         class="action-btn primary"{% if error %} aria-disabled="true" tabindex="-1"{% endif %}><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Export Excel</a>
+    </div>
+  </div>
+
+  {# ---- dates in one row ---- #}
+  <div class="card">
+    <form method="get" class="lu-filters" id="luFilters" novalidate>
+      {% if not lab_locked %}{# Admin: compare all labs or pick one #}
+      <div class="form-group">
+        <label class="form-label" for="luLab">Laboratory</label>
+        <select name="lab" id="luLab" class="form-control">
+          <option value="">All labs</option>
+          {% for lab in all_labs %}<option value="{{ lab.pk }}" {% if selected_lab == lab.pk|stringformat:"s" %}selected{% endif %}>{{ lab.name }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="form-group">
+        <label class="form-label" for="luFrom">From</label>
+        <input type="date" name="date_from" id="luFrom" class="form-control" value="{{ date_from|date:'Y-m-d' }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="luTo">To</label>
+        <input type="date" name="date_to" id="luTo" class="form-control" value="{{ date_to|date:'Y-m-d' }}" required
+               {% if error %}aria-invalid="true" aria-describedby="luError"{% endif %}>
+      </div>
+      <div class="form-group lu-apply">
+        <button type="submit" class="action-btn primary">Apply dates</button>
+      </div>
+    </form>
+    <p class="lu-error" id="luError" role="alert"{% if not error %} hidden{% endif %}>{{ error }}</p>
+  </div>
+
+  {% if error %}
+    {# nothing is calculated for an invalid range #}
+  {% elif rows|length == 1 %}
+    {% with row=rows.0 %}
+    <div class="lu-row">
+      {# ---- Booking Summary ---- #}
+      <section class="card" aria-labelledby="luSummaryTitle">
+        <h2 class="lu-panel-title" id="luSummaryTitle">Booking Summary</h2>
+        {% if row.has_capacity %}
+          <p class="lu-figure" id="luFigure"><strong>{{ row.pct_display }}</strong> <span>of operating hours booked</span></p>
+          <div class="lu-bar" role="img" aria-label="{{ row.pct_display }} of operating hours booked"><span style="width:{{ row.bar_pct|stringformat:'s' }}%"></span></div>
+        {% else %}
+          <p class="lu-figure" id="luFigure"><strong>N/A</strong> <span>of operating hours booked</span></p>
+          <p class="lu-explain">{{ row.lab.name }} has no operating hours in these dates (it is closed on every day in the range, or its opening and closing times are the same), so the share of booked hours can&rsquo;t be calculated.
+            Operating days and hours are set under Manage labs{% if lab_locked %} by the Admin{% endif %}.</p>
+        {% endif %}
+        <dl class="lu-stats">
+          <div><dt>Booked hours</dt><dd>{{ row.booked_display }}</dd></div>
+          <div><dt>Operating hours</dt><dd>{{ row.capacity_display }}<small>{{ row.operating_days }} operating day{{ row.operating_days|pluralize }}</small></dd></div>
+          <div><dt>Bookings</dt><dd>{{ row.total_sessions }}</dd></div>
+        </dl>
+        {% if not row.total_sessions %}<p class="lu-empty">No bookings in this period.</p>{% endif %}
+        <details class="lu-how">
+          <summary>How is this calculated?</summary>
+          <p>Operating hours booked = booked hours &divide; operating hours.</p>
+          <p>Operating hours = {{ row.lab.name }}&rsquo;s open hours ({{ row.opening_time|time:"g:i A" }} &ndash; {{ row.closing_time|time:"g:i A" }}) &times; its {{ row.operating_days }} operating day{{ row.operating_days|pluralize }} in the selected dates.</p>
+          <p>Booked hours = the full length of each approved booking in the selected dates, including time outside opening hours{% if row.outside_bookings %}: here {{ row.outside_display }} hour{{ row.outside_hours|pluralize }} from {{ row.outside_bookings }} booking{{ row.outside_bookings|pluralize }} fall outside {{ row.opening_time|time:"g:i A" }} &ndash; {{ row.closing_time|time:"g:i A" }}{% endif %}.</p>
+        </details>
+      </section>
+
+      {# ---- Busiest Hours ---- #}
+      <section class="card" aria-labelledby="luBusiest">
+        <h2 class="lu-panel-title" id="luBusiest">Busiest Hours</h2>
+        {% if row.busiest_hours %}
+          <p class="lu-muted">{{ slot_note }}</p>
+          <table class="lu-table">
+            <thead><tr><th scope="col">Time slot</th><th scope="col" class="num">Bookings in this slot</th></tr></thead>
+            <tbody>
+              {% for b in row.busiest_hours %}
+                <tr><td>{{ b.label }}</td><td class="num">{{ b.count }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="lu-muted">No bookings in this period.</p>
+        {% endif %}
+      </section>
+    </div>
+    {% endwith %}
+  {% else %}
+    {# ---- Admin, all labs: comparison ---- #}
+    <div class="card">
+      <div style="overflow-x:auto;">
+      <table class="table">
+        <thead>
+          <tr><th>Laboratory</th><th class="num">Bookings</th><th class="num">Booked hours</th><th class="num">Operating hours</th><th class="num">Operating hours booked</th><th>Busiest time slots (bookings in this slot)</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>{{ row.lab.name }}</td>
+              <td class="num">{{ row.total_sessions }}</td>
+              <td class="num">{{ row.booked_display }}</td>
+              <td class="num">{{ row.capacity_display }}<br><small style="color:var(--text-dim)">{{ row.operating_days }} day{{ row.operating_days|pluralize }}</small></td>
+              <td class="num"><strong>{{ row.pct_display }}</strong></td>
+              <td>{% if row.busiest_hours %}<ul class="lu-busy-list">{% for b in row.busiest_hours %}<li>{{ b.label }} &middot; {{ b.count }}</li>{% endfor %}</ul>{% else %}—{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6"><p class="empty">No laboratories to report on.</p></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <p class="lu-note">{{ note }}</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+/* Convenience only (the server re-checks): the To date can't be before From. */
+(function () {
+  var form = document.getElementById('luFilters');
+  if (!form) return;
+  var from = document.getElementById('luFrom'), to = document.getElementById('luTo'), err = document.getElementById('luError');
+  function sync() { if (from.value) to.min = from.value; }
+  from.addEventListener('change', sync); sync();
+  form.addEventListener('submit', function (e) {
+    if (from.value && to.value && to.value < from.value) {
+      e.preventDefault();
+      err.textContent = 'The "To" date can’t be earlier than the "From" date. Choose an end date on or after the start date.';
+      err.hidden = false;
+      to.setAttribute('aria-invalid', 'true'); to.setAttribute('aria-describedby', 'luError'); to.focus();
+    }
+  });
+})();
+</script>
+{% endblock %}

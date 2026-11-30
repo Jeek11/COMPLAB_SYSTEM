@@ -1,0 +1,45 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Manage Requests{% endblock %}
+
+{% block content %}
+{% load modal_extras %}{% auto_open_modal 'request_detail' %}{# ?open=<pk> opens that item's modal (notifications) #}
+
+<div class="page-header">
+  <div>
+    <h1>Manage requests</h1>
+    <div class="sub">{{ pending_requests|length }} pending request{{ pending_requests|length|pluralize }}</div>
+  </div>
+  <div style="display:flex; gap:8px">
+    <a href="{% url 'request_new' %}" class="action-btn primary js-modal-link"><svg class="btn-icon"><use href="#icon-plus"/></svg>Log reservation</a>
+    <a href="{% url 'schedule' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back</a>
+  </div>
+</div>
+
+<div class="card">
+  <table class="table">
+    <thead>
+      <tr><th>Requester</th><th>ID number</th><th>Lab</th><th>Subject</th><th>Date</th><th>Time</th><th>Students / PCs</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for req in pending_requests %}
+        <tr>
+          <td>{{ req.requester_name }} <span class="status-pill">{{ req.get_requester_type_display }}</span></td>
+          <td>{{ req.requester_id_number }}</td>
+          <td>{{ req.lab.name }}</td>
+          <td>{{ req.subject }}</td>
+          <td>{{ req.date|date:"M d, Y" }}</td>
+          <td>{{ req.start_time|time:"H:i" }}–{{ req.end_time|time:"H:i" }}</td>
+          <td>{% if req.requester_type == 'walk_in' or req.requester_type == 'override' %}{{ req.pcs_requested }} PC{{ req.pcs_requested|pluralize }}{% else %}{{ req.student_count }}{% endif %}</td>
+          <td>
+            <a href="{% url 'request_detail' req.pk %}" class="action-btn small primary js-modal-link"><svg class="btn-icon"><use href="#icon-check"/></svg> Select</a>
+            <a href="{% url 'request_edit' req.pk %}" class="action-btn icon-only js-modal-link" title="Edit request"><svg><use href="#icon-edit"/></svg></a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8"><p class="empty">No pending requests.</p></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

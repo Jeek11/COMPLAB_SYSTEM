@@ -1,0 +1,52 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Record inspection{% endblock %}
+
+{% block content %}
+<div hidden data-modal-title="Record inspection" data-modal-meta="{{ item }} · {{ item.lab.name }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}"></div>
+<div class="page-header">
+  <div>
+    <h1>Record inspection</h1>
+    <div class="sub">{{ item }} · {{ item.lab.name }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}</div>
+  </div>
+</div>
+
+<div class="card"{% if not is_modal %} style="max-width:680px"{% endif %}>
+  <p class="helptext" style="margin:0 0 12px">Record what you saw yourself. Not found → the item becomes <strong>Missing</strong> and a discrepancy report is linked under Reported Issues. Found later → a new inspection brings it back.</p>
+  <form method="post" novalidate id="inspectionForm">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.inspected_on %}
+      <div class="form-group">
+        <span class="form-label" id="locatedLabel">{{ form.located.label }} <span aria-hidden="true" style="color:var(--red)">*</span></span>
+        <div role="radiogroup" aria-labelledby="locatedLabel" style="display:flex; gap:14px; flex-wrap:wrap; padding-top:6px;">
+          {% for radio in form.located %}<label style="display:inline-flex; gap:6px; align-items:center; font-size:13px;">{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}
+        </div>
+        {% if form.located.errors %}<div class="form-errors" role="alert">{{ form.located.errors|join:" " }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="form-row" id="conditionRow">
+      {% include "labs/partials/form_field.html" with field=form.observed_condition %}
+      <div class="form-group"><span class="form-label">Recorded now</span><div style="padding-top:8px"><span class="status-pill pill-{{ item.condition }}">{{ item.get_condition_display }}</span> <span class="status-pill pill-{{ item.status }}">{{ item.get_status_display }}</span></div></div>
+    </div>
+    <div class="form-row">
+      {% include "labs/partials/form_field.html" with field=form.findings wide=True %}
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Record inspection</button>
+      <a href="{% url 'inventory' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+<script>
+/* show the condition only when the item was found (the server checks it either way) */
+(function () {
+  var f = document.getElementById('inspectionForm');
+  if (!f) return;
+  var row = document.getElementById('conditionRow');
+  function sync() { var v = (f.querySelector('input[name="located"]:checked') || {}).value; row.style.display = v === 'no' ? 'none' : ''; }
+  Array.prototype.forEach.call(f.querySelectorAll('input[name="located"]'), function (r) { r.addEventListener('change', sync); });
+  sync();
+})();
+</script>
+{% endblock %}

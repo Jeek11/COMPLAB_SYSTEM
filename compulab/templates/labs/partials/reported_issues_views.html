@@ -1,0 +1,19 @@
+{% comment %}
+  All issue management and equipment-only reports share one entry under Inventory.
+  This secondary navigation keeps the original issue-management actions and old
+  equipment report history available without another top-level sidebar link.
+  active = 'all' or 'equipment'.
+{% endcomment %}
+<style>
+  .ri-subviews { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+  .ri-subviews .action-btn.is-active {
+    background:var(--blue-dim, rgba(29,78,216,.1));
+    border-color:var(--blue);
+    color:var(--blue);
+    font-weight:600;
+  }
+</style>
+<nav class="ri-subviews" aria-label="Reported issue views">
+  <a href="{% url 'issues' %}" class="action-btn small{% if active == 'all' %} is-active{% endif %}"{% if active == 'all' %} aria-current="page"{% endif %}>All reports</a>
+  <a href="{% url 'equipment_issues' %}" class="action-btn small{% if active == 'equipment' %} is-active{% endif %}"{% if active == 'equipment' %} aria-current="page"{% endif %}>Equipment reports</a>
+</nav>

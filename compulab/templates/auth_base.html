@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SCLAMS{% endblock %}</title>
+    {% include "partials/page_transition_styles.html" %}
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body { height: 100%; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0e12;
+        }
+    </style>
+</head>
+<body>
+<div id="navProgress" class="nav-progress" aria-hidden="true"></div>
+
+{% block content %}
+{% endblock %}
+
+{% include "partials/page_transition_script.html" %}
+</body>
+</html>

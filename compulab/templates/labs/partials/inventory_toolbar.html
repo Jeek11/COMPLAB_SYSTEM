@@ -1,0 +1,26 @@
+{% comment %}
+  The inventory toolbar, the same on every inventory page:
+  Equipment Status · Maintenance Logs · Reported Issues.
+  + Add Equipment is visible ONLY on the Equipment Status list.
+  active = "status" | "maintenance" | "issues" highlights the current page.
+  "+ Add Equipment" keeps its current permission (Admin).
+{% endcomment %}
+<style>
+  .inv-toolbar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:-6px 0 16px; }
+  .inv-toolbar .action-btn.is-active{ background:var(--blue-dim, rgba(29,78,216,.1)); border-color:var(--blue); color:var(--blue); font-weight:600; }
+  .inv-toolbar .inv-toolbar-add{ margin-left:auto; }
+  @media (max-width:640px){
+    .inv-toolbar{ gap:6px; }
+    .inv-toolbar .action-btn{ flex:1 1 calc(50% - 6px); justify-content:center; }
+    .inv-toolbar .inv-toolbar-add{ margin-left:0; flex-basis:100%; }
+  }
+</style>
+<nav class="inv-toolbar" aria-label="Inventory">
+  <a href="{% url 'inventory' %}" class="action-btn{% if active == 'status' %} is-active{% endif %}"{% if active == 'status' %} aria-current="page"{% endif %}><svg class="btn-icon"><use href="#icon-cpu"/></svg> Equipment Status</a>
+  <a href="{% url 'maintenance_logs' %}" class="action-btn{% if active == 'maintenance' %} is-active{% endif %}"{% if active == 'maintenance' %} aria-current="page"{% endif %}><svg class="btn-icon"><use href="#icon-wrench"/></svg> Maintenance Logs</a>
+  <a href="{% url 'issues' %}" class="action-btn{% if active == 'issues' %} is-active{% endif %}"{% if active == 'issues' %} aria-current="page"{% endif %}><svg class="btn-icon"><use href="#icon-bell"/></svg> Reported Issues</a>
+  <a href="{% url 'inventory_retired' %}" class="action-btn{% if active == 'retired' %} is-active{% endif %}"{% if active == 'retired' %} aria-current="page"{% endif %}><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v5H4zM6 10h12v10H6zM10 14h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> Retired Equipment</a>
+  {% if request.user.role == 'admin' and request.resolver_match.url_name == 'inventory' %}
+    <a href="{% url 'inventory_create' %}" class="action-btn primary js-modal-link inv-toolbar-add"><svg class="btn-icon"><use href="#icon-plus"/></svg> Add Equipment</a>
+  {% endif %}
+</nav>

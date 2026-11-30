@@ -1,0 +1,412 @@
+{% extends base_template|default:"base.html" %}
+{% load static %}
+{% block title %}User & Role Management{% endblock %}
+
+{% block content %}
+
+
+<style>
+.um{
+  --um-bg:var(--bg); --um-card:var(--surface); --um-border:var(--border);
+  --um-text:var(--text); --um-dim:var(--text-dim); --um-faint:var(--text-faint);
+  --um-purple:var(--purple); --um-green:var(--green); --um-blue:var(--blue);
+  --um-orange:var(--amber); --um-red:var(--red); --um-gold:var(--gold);
+  font-family:'Inter',sans-serif; background:var(--um-bg); color:var(--um-text);
+  margin:-20px; padding:20px; min-height:100%;
+}
+.um h1,.um h2,.um h3{font-family:'Space Grotesk',sans-serif;}
+.um a{color:var(--um-blue); text-decoration:none;}
+.um a:hover{text-decoration:underline;}
+.um-card{background:var(--um-card); border:1px solid var(--um-border); border-radius:14px; padding:18px 20px; box-shadow:0 1px 2px rgba(0,0,0,.2);}
+
+.um-metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:20px; min-width:0;}
+.um-metrics > *{min-width:0;}
+.um-metric{display:flex; align-items:center; gap:12px;}
+.um-metric-icon{width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 8px rgba(0,0,0,.25);}
+.um-metric-icon svg{width:20px; height:20px;}
+.um-metric-label{font-size:12px; color:var(--um-dim); font-weight:500;}
+.um-metric-val{font-size:22px; font-weight:700; letter-spacing:-0.01em; margin-top:2px;}
+.um-metric-sub{font-size:11.5px; color:var(--um-faint); margin-top:2px;}
+.ic-blue{background:linear-gradient(160deg, color-mix(in srgb, var(--um-blue) 30%, white) 0%, color-mix(in srgb, var(--um-blue) 60%, white) 55%, color-mix(in srgb, var(--um-blue) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--um-blue) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--um-blue) 55%, black 35%);}
+.ic-green{background:linear-gradient(160deg, color-mix(in srgb, var(--um-green) 30%, white) 0%, color-mix(in srgb, var(--um-green) 60%, white) 55%, color-mix(in srgb, var(--um-green) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--um-green) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--um-green) 55%, black 35%);}
+.ic-purple{background:linear-gradient(160deg, color-mix(in srgb, var(--um-purple) 30%, white) 0%, color-mix(in srgb, var(--um-purple) 60%, white) 55%, color-mix(in srgb, var(--um-purple) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--um-purple) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--um-purple) 55%, black 35%);}
+.ic-orange{background:linear-gradient(160deg, color-mix(in srgb, var(--um-orange) 30%, white) 0%, color-mix(in srgb, var(--um-orange) 60%, white) 55%, color-mix(in srgb, var(--um-orange) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--um-orange) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--um-orange) 55%, black 35%);}
+.ic-gold{background:linear-gradient(160deg, color-mix(in srgb, var(--um-gold) 30%, white) 0%, color-mix(in srgb, var(--um-gold) 60%, white) 55%, color-mix(in srgb, var(--um-gold) 85%, black 10%) 100%); box-shadow:inset 0 -3px 0 color-mix(in srgb, var(--um-gold) 90%, black 18%), inset 0 1px 0 rgba(255,255,255,.3), 0 3px 6px rgba(0,0,0,.18); color:color-mix(in srgb, var(--um-gold) 55%, black 35%);}
+
+.um-filter-form{display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1.4fr auto auto; gap:14px; align-items:end; min-width:0;}
+.um-filter-form > *{min-width:0;}
+.um-label{font-size:12px; font-weight:500; color:var(--um-dim); margin-bottom:6px; display:block;}
+.um-input, .um-select{width:100%; padding:9px 12px; border:1px solid var(--um-border); border-radius:8px; font-size:13px; background:var(--um-bg); color:var(--um-text); font-family:inherit;}
+.um-btn{display:inline-flex; align-items:center; gap:6px; padding:9px 16px; border-radius:8px; border:1px solid var(--um-border); background:var(--um-card); color:var(--um-text); font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap;}
+.um-btn.primary{background:var(--um-blue); border-color:var(--um-blue); color:#fff; font-weight:600;}
+.um-btn:hover{border-color:var(--um-faint);}
+.um-btn svg{width:14px; height:14px;}
+
+.um-tabs{display:flex; gap:22px; border-bottom:1px solid var(--um-border); margin-bottom:16px; overflow-x:auto;}
+.um-tab{padding:10px 2px 12px; font-size:13.5px; font-weight:500; color:var(--um-dim); white-space:nowrap; border-bottom:2px solid transparent; margin-bottom:-1px;}
+.um-tab:hover{color:var(--um-text); text-decoration:none;}
+.um-tab.active{color:var(--um-blue); border-bottom-color:var(--um-blue); font-weight:600;}
+.um-tab .count{color:var(--um-faint); font-weight:500;}
+.um-tab.active .count{color:var(--um-blue);}
+
+.um-row-main{display:grid; grid-template-columns:1fr; gap:16px; margin-bottom:16px; align-items:start; min-width:0;}
+.um-row-main > .um-card{min-width:0;}
+.um-section-title{font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--um-text); margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;}
+.um-section-title a{font-size:12px; font-weight:500; text-transform:none; letter-spacing:0;}
+
+.um-table{width:100%; border-collapse:collapse; font-size:12.5px;}
+.um-table th{text-align:left; padding:8px 10px; color:var(--um-dim); font-weight:600; border-bottom:1px solid var(--um-border); font-size:10.5px; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap;}
+.um-table td{padding:9px 10px; border-bottom:1px solid var(--um-border); color:var(--um-text); white-space:nowrap;}
+.um-table tr:hover td{background:rgba(255,255,255,0.02);}
+.um-name-cell{display:flex; align-items:center; gap:10px;}
+.um-avatar{width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; flex-shrink:0;}
+.um-name-main{font-weight:600; color:var(--um-text); white-space:nowrap;}
+.um-name-sub{font-size:11px; color:var(--um-faint); margin-top:1px;}
+.um-pill{font-size:10.5px; font-weight:700; padding:4px 10px; border-radius:6px; white-space:nowrap; display:inline-block;}
+.um-pill.admin{background:var(--um-blue); color:#fff;}
+.um-pill.incharge{background:var(--um-purple); color:#fff;}
+.um-pill.instructor{background:var(--um-orange); color:#0a0e12;}
+.um-pill.student{background:var(--um-gold); color:#0a0e12;}
+html[data-theme="light"] .um-pill.instructor,
+html[data-theme="light"] .um-pill.student{ color:#fff; }
+.um-status{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:500;}
+.um-status-dot{width:7px; height:7px; border-radius:50%; flex-shrink:0;}
+.um-status.active .um-status-dot{background:var(--um-green);}
+.um-status.active{color:var(--um-green);}
+.um-status.inactive .um-status-dot{background:var(--um-orange);}
+.um-status.inactive{color:var(--um-orange);}
+.um-actions{display:flex; gap:6px;}
+.um-icon-btn{width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:7px; border:1px solid var(--um-border); background:var(--um-card); color:var(--um-dim); cursor:pointer;}
+.um-icon-btn svg{width:13px; height:13px;}
+.um-icon-btn:hover{border-color:var(--um-faint); color:var(--um-text);}
+.um-icon-btn.danger:hover{border-color:var(--um-red); color:var(--um-red);}
+.um-checkbox{width:15px; height:15px; accent-color:var(--um-blue); cursor:pointer;}
+
+.um-feed-item{display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid var(--um-border);}
+.um-feed-item:first-child{padding-top:0;}
+.um-feed-item:last-child{border-bottom:none; padding-bottom:0;}
+.um-feed-icon{width:26px; height:26px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center;}
+.um-feed-icon svg{width:13px; height:13px;}
+.um-feed-title{font-size:12.5px; font-weight:500; color:var(--um-text); line-height:1.35;}
+.um-feed-time{font-size:10.5px; color:var(--um-faint); margin-top:1px;}
+
+.um-pagination{display:flex; align-items:center; justify-content:space-between; margin-top:14px; font-size:12px; color:var(--um-dim); flex-wrap:wrap; gap:10px;}
+.um-page-btns{display:flex; gap:6px; align-items:center;}
+.um-page-btn{min-width:28px; height:28px; padding:0 4px; display:flex; align-items:center; justify-content:center; border-radius:6px; border:1px solid var(--um-border); color:var(--um-text); font-size:12px;}
+.um-page-btn.active{background:var(--um-blue); border-color:var(--um-blue); color:#fff; font-weight:700;}
+.um-page-btn.disabled{opacity:.35; pointer-events:none;}
+.um-per-page{padding:5px 10px; border:1px solid var(--um-border); border-radius:6px; background:var(--um-bg); color:var(--um-text); font-size:12px; font-family:inherit;}
+
+.um-empty{color:var(--um-faint); font-size:13px; text-align:center; padding:24px 0;}
+
+@media (max-width:1200px){
+  .um-filter-form{grid-template-columns:1fr 1fr;}
+}
+@media (max-width:640px){
+  .um-filter-form{grid-template-columns:1fr; gap:10px;}
+  .um-table{display:block; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+}
+</style>
+
+<div class="um">
+
+  <div class="page-header" style="margin-bottom:18px;">
+    <div>
+      <h1 style="font-size:20px; font-weight:600; margin:0;">User &amp; Role Management</h1>
+      <div class="sub" style="color:var(--um-dim); font-size:13px; margin-top:4px;">
+        Manage accounts, roles, and lab assignments across the system
+      </div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a href="{% url 'log_history' %}" class="um-btn">View log history</a>
+      <a href="{% url 'user_import' %}" class="um-btn js-modal-link"><svg viewBox="0 0 24 24" fill="none"><path d="M12 15V3m0 12-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Import Students</a>
+      <a href="{% url 'user_create' %}" class="um-btn primary js-modal-link">+ Add User</a>
+    </div>
+  </div>
+
+  <div class="um-metrics">
+    <div class="um-card um-metric">
+      <div class="um-metric-icon ic-blue">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="um-metric-label">Total Users</div>
+        <div class="um-metric-val">{{ total_count }}</div>
+        <div class="um-metric-sub">All registered accounts</div>
+      </div>
+    </div>
+    <div class="um-card um-metric">
+      <div class="um-metric-icon ic-green">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2 4 5v6c0 5 3.4 8.7 8 11 4.6-2.3 8-6 8-11V5l-8-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="um-metric-label">Admin</div>
+        <div class="um-metric-val">{{ admin_count }}</div>
+        <div class="um-metric-sub">System administrators</div>
+      </div>
+    </div>
+    <div class="um-card um-metric">
+      <div class="um-metric-icon ic-purple">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M20 21a8 8 0 0 0-16 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="8" r="5" stroke="currentColor" stroke-width="1.8"/></svg>
+      </div>
+      <div>
+        <div class="um-metric-label">Lab In-charge</div>
+        <div class="um-metric-val">{{ incharge_count }}</div>
+        <div class="um-metric-sub">Laboratory in-charges</div>
+      </div>
+    </div>
+    <div class="um-card um-metric">
+      <div class="um-metric-icon ic-orange">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="um-metric-label">Instructor</div>
+        <div class="um-metric-val">{{ instructor_count }}</div>
+        <div class="um-metric-sub">Registered instructors</div>
+      </div>
+    </div>
+    <div class="um-card um-metric">
+      <div class="um-metric-icon ic-gold">
+        <svg viewBox="0 0 24 24" fill="none"><path d="m22 10-10-5L2 10l10 5 10-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 12v5c0 1.1 2.7 2 6 2s6-.9 6-2v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="um-metric-label">Student</div>
+        <div class="um-metric-val">{{ student_count }}</div>
+        <div class="um-metric-sub">Student accounts</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="um-card" style="margin-bottom:16px;">
+    <form method="get" class="um-filter-form">
+      <div>
+        <label class="um-label" for="role">Role</label>
+        <select name="role" id="role" class="um-select">
+          <option value="">All Roles</option>
+          {% for value, label, count in role_tabs %}
+            <option value="{{ value }}" {% if selected_role == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="um-label" for="lab">Laboratory</label>
+        <select name="lab" id="lab" class="um-select">
+          <option value="">All Laboratories</option>
+          {% for lab in all_labs %}
+            <option value="{{ lab.pk }}" {% if selected_lab == lab.pk|stringformat:"s" %}selected{% endif %}>{{ lab.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="um-label" for="status">Status</label>
+        <select name="status" id="status" class="um-select">
+          <option value="">All Status</option>
+          <option value="active" {% if selected_status == "active" %}selected{% endif %}>Active</option>
+          <option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>Disabled</option>
+        </select>
+      </div>
+      <div>
+        <label class="um-label" for="department">Department</label>
+        <select name="department" id="department" class="um-select">
+          <option value="">All Departments</option>
+          {% for value, label in department_choices %}
+            <option value="{{ value }}" {% if selected_department == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="um-label" for="q">Search</label>
+        <input type="text" name="q" id="q" class="um-input" placeholder="Search name, email, or ID..." value="{{ search_query }}">
+      </div>
+      <div>
+        <a href="{% url 'user_export' %}?role={{ selected_role }}&lab={{ selected_lab }}&status={{ selected_status }}&department={{ selected_department }}&q={{ search_query }}&format=pdf" class="um-btn">
+          <svg viewBox="0 0 24 24"><use href="#icon-pdf-doc"/></svg>
+          Export
+        </a>
+      </div>
+      <div><button type="submit" class="um-btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#icon-filter"/></svg> Filter</button></div>
+      {% if filtered %}
+        <div style="grid-column:1/-1;"><a href="{% url 'users' %}">Clear filters</a></div>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="um-tabs">
+    <a href="?" class="um-tab {% if not selected_role %}active{% endif %}">All Users <span class="count">({{ total_count }})</span></a>
+    {% for value, label, count in role_tabs %}
+      <a href="?role={{ value }}" class="um-tab {% if selected_role == value %}active{% endif %}">{{ label }} <span class="count">({{ count }})</span></a>
+    {% endfor %}
+  </div>
+
+  <div class="um-row-main">
+    <div class="um-card">
+      <div class="um-section-title">
+        All Users
+        <span style="color:var(--um-dim); font-weight:500; text-transform:none;">{{ total_filtered }} user{{ total_filtered|pluralize }}</span>
+      </div>
+      {% if page_obj.object_list %}
+      {% if request.user.role == 'admin' %}
+      <div class="js-bulk-delete" data-item-label="user">
+      <form method="post" action="{% url 'users_bulk_delete' %}" class="js-bulk-delete-form">{% csrf_token %}</form>
+      {% include "partials/bulk_delete_toolbar.html" %}
+      {% endif %}
+      <div style="overflow-x:auto;">
+        <table class="um-table">
+          <thead>
+            <tr>
+              <th class="bulk-select-col"><input type="checkbox" class="um-checkbox js-select-all"></th>
+              <th>#</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>ID Number</th>
+              <th>Department</th>
+              <th>Role</th>
+              <th>Assigned Lab</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in page_obj.object_list %}
+              <tr>
+                <td class="bulk-select-col">
+                  {% if request.user.role == 'admin' and u.pk != request.user.pk %}
+                    <input type="checkbox" class="um-checkbox um-row-check js-row-check" value="{{ u.pk }}">
+                  {% endif %}
+                </td>
+                <td>{{ forloop.counter0|add:page_obj.start_index }}</td>
+                <td>
+                  <div class="um-name-cell">
+                    {% if u.role != 'student' %}
+                    <a href="{% url 'user_detail' u.pk %}" class="js-modal-link" title="View profile" style="display:block; line-height:0; text-decoration:none; flex-shrink:0;">
+                      <div class="um-avatar ic-{% if u.role == 'admin' %}blue{% elif u.role == 'incharge' %}purple{% else %}orange{% endif %}" style="overflow:hidden; cursor:pointer;">
+                        {% if u.avatar %}
+                          <img src="{{ u.avatar.url }}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
+                        {% else %}
+                          {{ u.first_name|first|default:u.display_name|first|upper }}
+                        {% endif %}
+                      </div>
+                    </a>
+                    {% else %}
+                    <div class="um-avatar ic-gold">
+                      {% if u.avatar %}
+                        <img src="{{ u.avatar.url }}" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
+                      {% else %}
+                        {{ u.first_name|first|default:u.display_name|first|upper }}
+                      {% endif %}
+                    </div>
+                    {% endif %}
+                    <div>
+                      <div class="um-name-main">{{ u.display_name }}</div>
+                      
+                    </div>
+                  </div>
+                </td>
+                <td>{{ u.email|default:"—" }}</td>
+                <td>{{ u.id_number|default:"—" }}</td>
+                <td>{{ u.department_display|default:"—" }}</td>
+                <td><span class="um-pill {{ u.role }}">{{ u.get_role_display }}</span></td>
+                <td>{{ u.assigned_lab.name|default:"—" }}</td>
+                <td>
+                  {% if u.is_active %}
+                    <span class="um-status active"><span class="um-status-dot"></span>Active</span>
+                  {% else %}
+                    <span class="um-status inactive"><span class="um-status-dot"></span>Disabled</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="um-actions">
+                    <a href="{% url 'user_update' u.pk %}" class="um-icon-btn js-modal-link" title="Edit user">
+                      <svg viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                    {% if u.role != 'student' %}
+                    <a href="{% url 'user_reset_password' u.pk %}" class="um-icon-btn js-modal-link" title="Reset password">
+                      <svg viewBox="0 0 24 24" fill="none"><circle cx="8" cy="15" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 12.5 20 3M17 6l2.5 2.5M14 9l2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                    {% endif %}
+                    {% if u.is_active %}
+                      <form method="post" action="{% url 'user_deactivate' u.pk %}" style="display:inline"
+                            onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Deactivate this account?', text: '{{ u.display_name|escapejs }} won\'t be able to log in or hold a reservation until reactivated.', confirmButtonText: 'Yes, deactivate'}); return false;">
+                        {% csrf_token %}
+                        <button type="submit" class="um-icon-btn" title="Deactivate">
+                          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M6 6l12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        </button>
+                      </form>
+                    {% else %}
+                      <form method="post" action="{% url 'user_activate' u.pk %}" style="display:inline"
+                            onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Activate this account?', text: '{{ u.display_name|escapejs }} will be able to log in again.', icon: 'question', confirmButtonText: 'Yes, activate', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+                        {% csrf_token %}
+                        <button type="submit" class="um-icon-btn" title="Activate">
+                          <svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                      </form>
+                    {% endif %}
+                    {% if u.roster_count %}
+                    {# Still owns class rosters: the dialog explains and offers "Reassign rosters" (delete is refused on the server too). #}
+                    <a href="{% url 'user_delete' u.pk %}" class="um-icon-btn danger js-modal-link" title="Delete user">
+                      <svg viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                    {% else %}
+                    <form method="post" action="{% url 'user_delete' u.pk %}" style="display:inline"
+                          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Delete this user?', text: 'This action cannot be undone. {{ u.display_name|escapejs }} and all of their account data will be permanently removed.', confirmButtonText: 'Yes, delete user'}); return false;">
+                      {% csrf_token %}
+                      <button type="submit" class="um-icon-btn danger" title="Delete user">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6h16Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if request.user.role == 'admin' %}
+      </div>
+      {% endif %}
+      <div class="um-pagination">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span>Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ total_filtered }} users</span>
+          <form method="get" style="display:inline;">
+            {% for key, value in request.GET.items %}{% if key != 'per_page' and key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+            <select name="per_page" class="um-per-page" onchange="this.form.submit()">
+              <option value="10" {% if selected_per_page == 10 %}selected{% endif %}>10 per page</option>
+              <option value="25" {% if selected_per_page == 25 %}selected{% endif %}>25 per page</option>
+              <option value="50" {% if selected_per_page == 50 %}selected{% endif %}>50 per page</option>
+            </select>
+          </form>
+        </div>
+        <div class="um-page-btns">
+          {% if page_obj.has_previous %}
+            <a class="um-page-btn" href="?{{ request.GET.urlencode }}&page=1">&laquo;</a>
+            <a class="um-page-btn" href="?{{ request.GET.urlencode }}&page={{ page_obj.previous_page_number }}">&lsaquo;</a>
+          {% else %}
+            <span class="um-page-btn disabled">&laquo;</span>
+            <span class="um-page-btn disabled">&lsaquo;</span>
+          {% endif %}
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="um-page-btn active">{{ num }}</span>
+            {% elif num > page_obj.number|add:"-3" and num < page_obj.number|add:"3" %}
+              <a class="um-page-btn" href="?{{ request.GET.urlencode }}&page={{ num }}">{{ num }}</a>
+            {% endif %}
+          {% endfor %}
+          {% if page_obj.has_next %}
+            <a class="um-page-btn" href="?{{ request.GET.urlencode }}&page={{ page_obj.next_page_number }}">&rsaquo;</a>
+            <a class="um-page-btn" href="?{{ request.GET.urlencode }}&page={{ page_obj.paginator.num_pages }}">&raquo;</a>
+          {% else %}
+            <span class="um-page-btn disabled">&rsaquo;</span>
+            <span class="um-page-btn disabled">&raquo;</span>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+        <p class="um-empty">No users match this filter.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

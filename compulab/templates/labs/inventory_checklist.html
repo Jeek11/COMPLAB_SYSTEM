@@ -1,0 +1,86 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Inspection checklist{% endblock %}
+
+{% block content %}
+<style>
+  .ck-table{ width:100%; border-collapse:collapse; font-size:13px; }
+  .ck-table th{ text-align:left; padding:8px; color:var(--text-dim); font-weight:500; border-bottom:1px solid var(--border); font-size:11px; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap; }
+  .ck-table td{ padding:8px; border-bottom:1px solid var(--border-soft); vertical-align:top; }
+  .ck-table select, .ck-table input[type=text]{ min-width:120px; }
+  .ck-sub{ font-size:11.5px; color:var(--text-faint); }
+  .ck-err{ color:var(--red); font-size:12px; margin-top:4px; }
+  .ck-bar{ display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-bottom:12px; }
+  @media (max-width:640px){ .ck-table{ display:block; overflow-x:auto; } }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Inspection checklist</h1>
+    <div class="sub">{% if lab %}{{ lab.name }} · {{ assets|length }} item{{ assets|length|pluralize }} to check{% else %}No laboratory{% endif %}</div>
+  </div>
+</div>
+{% include "labs/partials/inventory_toolbar.html" with active="status" %}
+
+<div class="card">
+  {% if request.user.role == 'admin' %}
+  <form method="get" class="ck-bar" aria-label="Choose a laboratory">
+    <div>
+      <label class="form-label" for="ckLab">Laboratory</label>
+      <select name="lab" id="ckLab" class="form-control" onchange="this.form.submit()">
+        {% for l in all_labs %}<option value="{{ l.pk }}" {% if lab and l.pk == lab.pk %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <noscript><button type="submit" class="action-btn">Show</button></noscript>
+  </form>
+  {% endif %}
+
+  {% if assets %}
+  <form method="post"
+        onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Record these inspections?', text: 'Only the rows you marked are recorded. Not found means Missing, with a discrepancy report.', icon: 'question', confirmButtonText: 'Yes, record', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+    {% csrf_token %}
+    {% if lab %}<input type="hidden" name="lab" value="{{ lab.pk }}">{% endif %}
+    <div class="ck-bar">
+      <div>
+        <label class="form-label" for="ckDate">Inspection date</label>
+        <input type="date" name="inspected_on" id="ckDate" class="form-control" value="{% if posted.inspected_on %}{{ posted.inspected_on }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" max="{{ today|date:'Y-m-d' }}">
+      </div>
+      <p class="helptext" style="flex:1; min-width:220px; margin:0 0 6px">Mark only what you checked. Rows left on “—” are skipped. An offline PC is never a reason to mark something Not found.</p>
+    </div>
+    <table class="ck-table">
+      <thead><tr><th>Workstation</th><th>Equipment</th><th>Recorded</th><th>Located?</th><th>Observed condition</th><th>Findings</th></tr></thead>
+      <tbody>
+      {% for a in assets %}
+        <tr>
+          <td>{{ a.assigned_pc.pc_id|default:"—" }}</td>
+          <td>{{ a.name }}{% if a.asset_tag %}<div class="ck-sub">{{ a.asset_tag }}</div>{% endif %}</td>
+          <td><span class="status-pill pill-{{ a.condition }}">{{ a.get_condition_display }}</span><div class="ck-sub">{{ a.get_status_display }}{% if a.needs_inspection %} · needs inspection{% endif %}</div></td>
+          <td>
+            <select name="located_{{ a.pk }}" class="form-control" aria-label="Located: {{ a.name }}">
+              <option value="">—</option>
+              <option value="yes">Found</option>
+              <option value="no">Not found</option>
+            </select>
+          </td>
+          <td>
+            <select name="condition_{{ a.pk }}" class="form-control" aria-label="Condition: {{ a.name }}">
+              {% for value, label in condition_choices %}<option value="{{ value }}" {% if value == a.condition %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </td>
+          <td>
+            <input type="text" name="findings_{{ a.pk }}" class="form-control" aria-label="Findings: {{ a.name }}" placeholder="Required if not found">
+            {% for pk, err in row_errors.items %}{% if pk == a.pk %}<div class="ck-err" role="alert">{{ err }}</div>{% endif %}{% endfor %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="form-actions" style="margin-top:14px">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Record inspections</button>
+      <a href="{% url 'inventory' %}" class="action-btn">Cancel</a>
+    </div>
+  </form>
+  {% else %}
+    <p class="empty">{% if lab %}No active equipment in {{ lab.name }}.{% else %}No laboratory to inspect.{% endif %}</p>
+  {% endif %}
+</div>
+{% endblock %}

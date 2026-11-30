@@ -1,0 +1,19 @@
+CompuLab — Clean Requester Type Dropdown UI Patch
+
+Only modified file:
+  compulab/compulab/templates/scheduling/request_new.html
+
+Changes:
+- Removed description/help text under Requester Type.
+- Removed visual grouping label; Override Check-in and Manual Unlock remain as native dropdown choices.
+- No change to JavaScript navigation, URLs, Django validation, database, or PC Agent.
+
+INSTALL:
+1. Back up the current request_new.html.
+2. Extract ZIP and copy the contents of the outer compulab/ folder into:
+   C:\Users\YourUsername\Desktop\CompuLab\
+   Confirm that manage.py is in that destination. Replace matching file.
+3. Restart Django if needed; hard refresh browser (Ctrl+Shift+R).
+4. Test both dropdown selections with appropriate user permissions.
+
+No database migration required. Applies on top of the functional dropdown fix.

@@ -1,0 +1,70 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Repair History{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Repair history</h1>
+    <div class="sub">{{ logs|length }} completed repair{{ logs|length|pluralize }}</div>
+  </div>
+  <a href="{% url 'maintenance_logs' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg>Maintenance logs</a>
+</div>
+{% include "labs/partials/inventory_toolbar.html" with active="maintenance" %}
+
+<div class="card">
+  <form method="get" class="form-row" style="grid-template-columns: 1fr 1fr 1fr 1fr auto; align-items:end; gap:10px;">
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">Equipment</label>
+      <select name="equipment" class="form-control">
+        <option value="">All equipment</option>
+        {% for eq in equipment_list %}
+          <option value="{{ eq.pk }}" {% if selected_equipment == eq.pk|stringformat:"s" %}selected{% endif %}>{{ eq.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">Technician</label>
+      <select name="technician" class="form-control">
+        <option value="">All technicians</option>
+        {% for tech in technicians %}
+          <option value="{{ tech.pk }}" {% if selected_technician == tech.pk|stringformat:"s" %}selected{% endif %}>{{ tech.display_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">From</label>
+      <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">To</label>
+      <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-filter"/></svg> Apply filters</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <table class="table">
+    <thead>
+      <tr><th>Equipment</th><th>Maintenance date</th><th>Completed</th><th>Technician</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+        <tr>
+          <td>{{ log.subject_name }}</td>
+          <td>{{ log.maintenance_date|date:"M d, Y" }}</td>
+          <td>{{ log.completed_at|date:"M d, Y" }}</td>
+          <td>{{ log.assigned_technician.get_full_name|default:"—" }}</td>
+          <td style="color:#666">{{ log.completion_notes|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5"><p class="empty">No repair records match these filters.</p></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,3 @@
+/* Legacy Attendance pagination path. The Attendance module now uses
+   css/accounts/attendance/pagination.css directly. */
+@import url("./accounts/attendance/pagination.css");

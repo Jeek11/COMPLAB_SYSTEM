@@ -1,0 +1,62 @@
+{% comment %}
+Issue status summary cards (Total / Open / Assigned / In Progress / Resolved), shared by
+Manage issues and My issue reports so both stay identical. Same design as "Online PCs" on
+PC power status (partials/_ld_metric_cards_css.html); below only what a clickable card adds.
+Expects `summary_cards`: dicts with label, count, pct, tone (total/open/assigned/progress/resolved),
+url, active. Optional: total_sub (default "All issues"), cards_label (aria-label).
+{% endcomment %}
+{% include "partials/_ld_metric_cards_css.html" %}
+<style>
+  .is-cards.ld-metrics { margin-bottom: 14px; }
+  .is-cards a.ld-metric { color: inherit; text-decoration: none; min-width: 0;
+                          transition: transform .15s ease, box-shadow .15s ease; }
+  .is-cards a.ld-metric:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.16); }
+  .is-cards a.ld-metric:focus-visible { outline: 2px solid var(--topbar-accent); outline-offset: 2px; }
+  /* selected status: keep the coloured left border, add a ring in the same colour */
+  .is-cards a.ld-metric.is-active { --mi-ring: var(--ld-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mi-ring) 45%, transparent), 0 1px 2px rgba(0,0,0,.2); }
+  .is-cards a.ld-metric.is-active.b-red { --mi-ring: var(--ld-red); }
+  .is-cards a.ld-metric.is-active.b-amber { --mi-ring: var(--ld-orange); }
+  .is-cards a.ld-metric.is-active.b-purple { --mi-ring: var(--ld-purple); }
+  .is-cards a.ld-metric.is-active.b-green { --mi-ring: var(--ld-green); }
+  .is-cards a.ld-metric > div:last-child { min-width: 0; }
+</style>
+<nav class="ld-cards ld-metrics is-cards" aria-label="{{ cards_label|default:'Issue status summary' }}">
+  {% for card in summary_cards %}
+    {% if card.tone == 'open' %}{% with color='red' %}
+      <a class="ld-card ld-metric b-{{ color }}{% if card.active %} is-active{% endif %}" href="{{ card.url }}" {% if card.active %}aria-current="page"{% endif %}>
+        <div class="ld-metric-icon ic-{{ color }}" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+        </div>
+        <div><div class="ld-metric-label">{{ card.label }}</div><div class="ld-metric-val">{{ card.count }}</div><div class="ld-metric-sub">{{ card.pct }}% of total</div></div>
+      </a>
+    {% endwith %}{% elif card.tone == 'assigned' %}{% with color='amber' %}
+      <a class="ld-card ld-metric b-{{ color }}{% if card.active %} is-active{% endif %}" href="{{ card.url }}" {% if card.active %}aria-current="page"{% endif %}>
+        <div class="ld-metric-icon ic-{{ color }}" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6"/><path d="m16 11 2 2 4-4"/></svg>
+        </div>
+        <div><div class="ld-metric-label">{{ card.label }}</div><div class="ld-metric-val">{{ card.count }}</div><div class="ld-metric-sub">{{ card.pct }}% of total</div></div>
+      </a>
+    {% endwith %}{% elif card.tone == 'progress' %}{% with color='purple' %}
+      <a class="ld-card ld-metric b-{{ color }}{% if card.active %} is-active{% endif %}" href="{{ card.url }}" {% if card.active %}aria-current="page"{% endif %}>
+        <div class="ld-metric-icon ic-{{ color }}" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.8 2.8-2-2 2.8-2.8z"/></svg>
+        </div>
+        <div><div class="ld-metric-label">{{ card.label }}</div><div class="ld-metric-val">{{ card.count }}</div><div class="ld-metric-sub">{{ card.pct }}% of total</div></div>
+      </a>
+    {% endwith %}{% elif card.tone == 'resolved' %}{% with color='green' %}
+      <a class="ld-card ld-metric b-{{ color }}{% if card.active %} is-active{% endif %}" href="{{ card.url }}" {% if card.active %}aria-current="page"{% endif %}>
+        <div class="ld-metric-icon ic-{{ color }}" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        </div>
+        <div><div class="ld-metric-label">{{ card.label }}</div><div class="ld-metric-val">{{ card.count }}</div><div class="ld-metric-sub">{{ card.pct }}% of total</div></div>
+      </a>
+    {% endwith %}{% else %}{% with color='blue' %}
+      <a class="ld-card ld-metric b-{{ color }}{% if card.active %} is-active{% endif %}" href="{{ card.url }}" {% if card.active %}aria-current="page"{% endif %}>
+        <div class="ld-metric-icon ic-{{ color }}" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="3" rx="1"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/></svg>
+        </div>
+        <div><div class="ld-metric-label">{{ card.label }}</div><div class="ld-metric-val">{{ card.count }}</div><div class="ld-metric-sub">{{ total_sub|default:"All issues" }}</div></div>
+      </a>
+    {% endwith %}{% endif %}
+  {% endfor %}
+</nav>

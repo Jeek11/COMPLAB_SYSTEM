@@ -1,0 +1,7 @@
+{% comment %}
+  Phase 4: a PC's badges. Automatic: Online / Offline (connectivity) and
+  Available / In use (usage, only while online). Manual: the PC Condition
+  (Under maintenance / Has issue), unless no_condition. Also used by
+  static/js/dashboard.js (same classes) for the live refresh.
+  Use: include "labs/partials/pc_badges.html" with pc=pc [no_condition=True]
+{% endcomment %}<span class="pc-badges" data-role="pc-badges">{% if pc.status == 'offline' %}<span class="ld-pill offline">Offline</span>{% else %}<span class="ld-pill online-conn">Online</span>{% if pc.status == 'in_use' %} <span class="ld-pill in_use">In Use</span>{% elif not pc.condition and not pc.block_reason %} <span class="ld-pill online">Available</span>{% endif %}{% endif %}{% if not no_condition %}{% if pc.condition %} <span class="ld-pill {{ pc.condition }}">{{ pc.get_condition_display }}</span>{% elif pc.block_reason %} <span class="ld-pill issue" title="{{ pc.block_reason }}">Not usable</span>{% endif %}{% endif %}</span>

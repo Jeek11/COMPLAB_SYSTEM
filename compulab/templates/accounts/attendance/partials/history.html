@@ -1,0 +1,245 @@
+{% load attendance_card_tags %}
+<!-- Attendance log UI: class header + one collapsible card per session. -->
+<style>
+  .alog-hero { padding: 18px 20px; margin-top:16px; }
+  .alog-back { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--text-dim,#687385); text-decoration:none; padding:5px 10px; border:1px solid var(--border,#e2e6eb); border-radius:8px; }
+  .alog-back:hover { color:var(--green,#0f766e); border-color:var(--green,#0f766e); text-decoration:none; }
+  .alog-back svg { width:14px; height:14px; }
+  .alog-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:14px 0 2px; }
+  .alog-code { padding:3px 10px; border-radius:7px; background:var(--green-dim,#dff0ef); color:var(--green,#0f766e); font-size:12px; font-weight:700; }
+  .alog-title { font-size:20px; font-weight:700; color:var(--text); margin:0; }
+  .alog-sub { font-size:12.5px; color:var(--text-dim,#687385); }
+
+
+  .alog-note { display:flex; gap:8px; align-items:flex-start; font-size:12px; line-height:1.5; color:var(--text-dim,#687385); margin:12px 2px; }
+  .alog-note svg { width:15px; height:15px; flex:none; margin-top:1px; }
+
+  .alog-list { padding:0; overflow:hidden; }
+  .alog-list:hover { transform:none; }
+  .alog-session { border-bottom:1px solid var(--border,#e2e6eb); }
+  .alog-session:last-child { border-bottom:0; }
+  .alog-list .um-pagination.attendance-pagination { border:0; border-radius:0; margin:0; padding:14px 20px; background:var(--surface-raised,#f6f9fb); }
+  .alog-list > .alog-empty { margin:0; }
+  .alog-details > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:14px; padding:14px 18px; }
+  .alog-details > summary::-webkit-details-marker { display:none; }
+  .alog-details > summary:hover { background:var(--surface-raised,#f6f9fb); }
+  .alog-date { flex:none; width:52px; text-align:center; border-radius:11px; background:var(--green-dim,#dff0ef); color:var(--green,#0f766e); padding:6px 0 7px; line-height:1; }
+  .alog-date b { display:block; font-size:20px; font-weight:800; }
+  .alog-date span { display:block; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-top:3px; }
+  .alog-head { flex:1; min-width:0; }
+  .alog-head h3 { font-size:15px; font-weight:700; margin:0 0 4px; color:var(--text); }
+  .alog-meta { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--text-dim,#687385); }
+  .alog-meta span { display:inline-flex; align-items:center; gap:5px; }
+  .alog-meta svg { width:13px; height:13px; }
+  .alog-pills { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+  .alog-chev { width:18px; height:18px; flex:none; color:var(--text-faint,#8b98a3); transition:transform .18s ease; }
+  .alog-details[open] > summary .alog-chev { transform:rotate(90deg); }
+  .alog-details[open] > summary { border-bottom:1px solid var(--border,#e2e6eb); }
+
+  .alog-body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:18px; }
+  .alog-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .alog-stat { border:1px solid var(--border,#e2e6eb); border-radius:12px; padding:11px 14px; background:var(--surface,#fff); }
+  .alog-stat b { display:block; font-size:22px; line-height:1.1; font-weight:800; }
+  .alog-stat span { display:block; margin-top:3px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim,#687385); }
+  .alog-stat.present b { color:var(--green,#0f766e); }
+  .alog-stat.late b { color:var(--amber,#b7791f); }
+  .alog-stat.absent b { color:var(--red,#d64545); }
+  .alog-stat.others b { color:var(--blue,#2563eb); }
+
+  .alog-banner { display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; background:var(--blue-dim,#e8f0ff); color:var(--blue,#2563eb); font-size:13px; font-weight:500; }
+  .alog-banner svg { width:18px; height:18px; flex:none; }
+
+  .alog-section-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .alog-section-head h4 { font-size:14px; font-weight:700; margin:0; color:var(--text); }
+  .alog-section-head p { margin:3px 0 0; font-size:12px; color:var(--text-dim,#687385); }
+  .alog-badge { padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; background:var(--surface-raised,#f6f9fb); color:var(--text-dim,#687385); border:1px solid var(--border,#e2e6eb); }
+  .alog-badge.amber { background:var(--amber-dim,#fdf1d8); color:var(--amber,#b7791f); border-color:transparent; }
+  .alog-table-wrap { overflow-x:auto; border:1px solid var(--border,#e2e6eb); border-radius:12px; }
+  .alog-session .table { margin:0; width:100%; }
+  .alog-session .table th { font-size:11px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+  .alog-session .table tbody tr:last-child td { border-bottom:none; }
+  .alog-empty { padding:22px 12px; text-align:center; color:var(--text-dim,#687385); font-size:13px; }
+  .alog-others { border:1px dashed var(--border,#e2e6eb); border-radius:14px; padding:14px; background:var(--surface-raised,#f6f9fb); }
+  .alog-others .alog-table-wrap { background:var(--surface,#fff); }
+  .alog-type { display:inline-block; padding:3px 9px; border-radius:6px; background:var(--amber-dim,#fdf1d8); color:var(--amber,#b7791f); font-size:11px; font-weight:600; white-space:nowrap; }
+  .alog-muted { font-size:12px; color:var(--text-faint,#8b98a3); }
+  .alog-foot { font-size:12px; color:var(--text-faint,#8b98a3); margin:4px 2px 0; }
+
+  @media (max-width: 860px) { .alog-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width: 640px) {
+    .alog-hero { padding:14px; }
+    .alog-details > summary { flex-wrap:wrap; padding:12px 14px; gap:10px; }
+    .alog-pills { justify-content:flex-start; order:5; width:100%; }
+    .alog-body { padding:12px 14px 14px; }
+    .alog-session .table thead { display:none; }
+    .alog-session .table tr { display:block; padding:8px 12px; border-bottom:1px solid var(--border-soft,#dfe5ec); }
+    .alog-session .table tr:last-child { border-bottom:none; }
+    .alog-session .table td { display:flex; justify-content:space-between; gap:10px; padding:3px 0; border:0; text-align:right; }
+    .alog-session .table td::before { content:attr(data-label); font-size:11px; text-transform:uppercase; color:var(--text-dim,#687385); text-align:left; }
+  }
+
+  .alog-hero { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:16px 20px; box-shadow:none; }
+  .alog-title-row { margin:0; flex:1; }
+  .alog-title { font-size:17px; }
+  .alog-history-label { color:var(--text-dim,#687385); font-weight:500; font-size:15px; }
+  .alog-sub { width:100%; margin-top:2px; }
+  .alog-list { display:flex; flex-direction:column; gap:12px; background:transparent; overflow:visible; }
+  .alog-session, .alog-session:last-child { background:var(--surface,#fff); border:1px solid var(--border,#e2e6eb); border-radius:14px; overflow:hidden; box-shadow:0 2px 5px rgba(23,32,51,.035); }
+  .alog-details > summary { padding:18px; min-height:88px; }
+  .alog-details > summary:focus-visible { outline:3px solid #4b5cff; outline-offset:-3px; border-radius:12px; }
+  .alog-details:not([open]) > .alog-body { display:none; }
+  .alog-details[open] > summary { background:var(--surface-raised,#f6f9fb); }
+  .alog-body { gap:16px; padding:18px; }
+  .alog-toggle-label { color:var(--green,#0f766e); font-size:12px; font-weight:600; white-space:nowrap; }
+  .alog-hide-label { display:none; }
+  .alog-details[open] .alog-hide-label { display:inline; }
+  .alog-details[open] .alog-show-label { display:none; }
+  .alog-no-others { padding:12px 14px; margin:0; background:var(--surface-raised,#f6f9fb); border-radius:8px; color:var(--text-dim,#687385); font-size:12px; line-height:1.5; }
+  .alog-note { margin:12px 2px 16px; }
+  .alog-list .um-pagination.attendance-pagination { border:1px solid var(--border,#e2e6eb); border-radius:12px; background:var(--surface,#fff); }
+  @media(max-width:640px) { .alog-title-row { flex-basis:100%; } .alog-history-label { display:block; margin-top:4px; } .alog-pills { width:auto; flex:1; order:0; } .alog-toggle-label { margin-left:auto; } .alog-head { flex-basis:calc(100% - 70px); } }
+</style>
+
+{% include "accounts/attendance/partials/summary.html" %}
+
+<div class="card alog-hero">
+  <div class="alog-title-row">
+    {% with code=selected_roster_label|attendance_subject_code title=selected_roster_label|attendance_subject_title %}
+      {% if code %}<span class="alog-code">{{ code }}</span>{% endif %}
+      <h2 class="alog-title">{{ title }} <span class="alog-history-label">/ Session history</span></h2>
+    {% endwith %}
+  </div>
+  <div class="alog-sub">Session history · Select a session below to view its records.</div>
+
+
+</div>
+
+
+<div class="alog-note">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+  <span>Official attendance includes only enrolled students. Anyone not on the roster who used a PC during a session appears under <strong>Walk-in / Others</strong> in that session.{% if not log_filtered %} Showing the last {{ log_window_days }} days.{% endif %}</span>
+</div>
+
+<div id="attendance-history" class="attendance-history-anchor" aria-hidden="true"></div>
+<div class="alog-list">
+{% for group in log_groups %}
+  <article class="alog-session attendance-log-group">
+    <details class="alog-details">
+      <summary>
+        <div class="alog-date" aria-hidden="true"><b>{{ group.session.date|date:"d" }}</b><span>{{ group.session.date|date:"M" }}</span></div>
+        <div class="alog-head">
+          <h3>{{ group.session.subject }}</h3>
+          <div class="alog-meta">
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>{{ group.session.date|date:"D, M d, Y" }}</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ group.session.start_time|time:"g:i A" }} – {{ group.session.end_time|time:"g:i A" }}</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>{{ group.session.lab.name|default:"Lab not assigned" }}</span>
+          </div>
+        </div>
+        <div class="alog-pills">
+          {% if group.not_started %}
+            <span class="status-pill pill-assigned">Not started yet</span>
+          {% elif not group.has_roster %}
+            <span class="status-pill pill-assigned">No class roster</span>
+          {% else %}
+            <span class="status-pill pill-resolved">{{ group.present_count }} present</span>
+            {% if group.late_count %}<span class="status-pill pill-in_progress">{{ group.late_count }} late</span>{% endif %}
+            {% if group.pending_count %}<span class="status-pill pill-assigned">{{ group.pending_count }} not yet logged in</span>{% endif %}
+            {% if group.absent_count %}<span class="status-pill pill-open">{{ group.absent_count }} absent</span>{% endif %}
+            {% if group.manually_marked %}<span class="status-pill pill-assigned">manually marked</span>{% endif %}
+          {% endif %}
+          {% if group.other_count %}<span class="status-pill pill-in_progress">{{ group.other_count }} walk-in / others</span>{% endif %}
+        </div>
+        <span class="alog-toggle-label"><span class="alog-show-label">View details</span><span class="alog-hide-label">Hide details</span></span>
+        <svg class="alog-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </summary>
+
+      <div class="alog-body">
+        {% if group.not_started %}
+          <div class="alog-banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            This session hasn't started yet. Attendance will appear once students log in to the lab PCs.
+          </div>
+        {% elif group.has_roster %}
+          <div class="alog-stats">
+            <div class="alog-stat present"><b>{{ group.present_count }}</b><span>Present</span></div>
+            <div class="alog-stat late"><b>{{ group.late_count }}</b><span>Late</span></div>
+            <div class="alog-stat absent"><b>{{ group.absent_count }}</b><span>Absent</span></div>
+            <div class="alog-stat others"><b>{{ group.other_count }}</b><span>Walk-in / Others</span></div>
+          </div>
+        {% endif %}
+
+        {% if not group.not_started %}
+        <section aria-label="Class attendance">
+          <div class="alog-section-head">
+            <div><h4>Class attendance</h4><p>{% if group.has_roster %}Enrolled students only{% else %}No class roster attached to this session{% endif %}</p></div>
+            {% if group.has_roster %}<span class="alog-badge">{{ group.rows|length }} student{{ group.rows|length|pluralize }}</span>{% endif %}
+          </div>
+          {% if group.rows %}
+          <div class="alog-table-wrap">
+            <table class="table attendance-roster-table">
+              <thead><tr><th>Student ID</th><th>Student name</th><th>Status</th><th>PC(s) used</th><th>First login</th><th>Last logout</th></tr></thead>
+              <tbody>
+                {% for row in group.rows %}
+                  <tr>
+                    <td data-label="Student ID">{{ row.id_number }}</td>
+                    <td data-label="Student name">{{ row.name }}</td>
+                    <td data-label="Status"><span class="status-pill pill-{% if row.status == 'present' %}resolved{% elif row.status == 'late' %}in_progress{% elif row.status == 'pending' %}assigned{% else %}open{% endif %}">{% if row.status == 'pending' %}Not yet logged in{% else %}{{ row.status|capfirst }}{% endif %}</span></td>
+                    <td data-label="PC(s) used">{{ row.pc }}</td>
+                    <td data-label="First login">{{ row.time|time:"g:i:s A"|default:"-" }}</td>
+                    <td data-label="Last logout">{% if row.time_out %}{{ row.time_out|time:"g:i:s A" }}{% elif row.time %}<span class="alog-muted">Not recorded</span>{% else %}-{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            <div class="alog-table-wrap"><p class="alog-empty">{% if not group.has_roster %}No class roster attached. PC users are recorded below.{% else %}No attendance records for this session.{% endif %}</p></div>
+          {% endif %}
+        </section>
+        {% endif %}
+
+        {% if group.other_rows %}
+        <section class="alog-others attendance-others" aria-label="Walk-in and other PC users for this session">
+          <div class="alog-section-head">
+            <div>
+              <h4>Walk-in / Others</h4>
+              <p>PC logins during this session by people not enrolled in this class. Excluded from Present / Absent.</p>
+            </div>
+            <span class="alog-badge amber">{{ group.other_count }} {{ group.other_count|pluralize:"person,people" }}</span>
+          </div>
+          {% if group.other_rows %}
+          <div class="alog-table-wrap">
+            <table class="table attendance-others-table">
+              <thead><tr><th>Student ID</th><th>Name / Guest name</th><th>Type</th><th>PC(s) used</th><th>First login</th><th>Last logout</th></tr></thead>
+              <tbody>
+                {% for entry in group.other_rows %}
+                  <tr>
+                    <td data-label="Student ID">{{ entry.id_number|default:"—" }}</td>
+                    <td data-label="Name / Guest name">{{ entry.name }}</td>
+                    <td data-label="Type"><span class="alog-type">{{ entry.category }}</span></td>
+                    <td data-label="PC(s) used">{{ entry.pc }}</td>
+                    <td data-label="First login">{{ entry.time|date:"M d, g:i:s A" }}</td>
+                    <td data-label="Last logout">{% if entry.time_out %}{{ entry.time_out|date:"M d, g:i:s A" }}{% else %}<span class="alog-muted">Not recorded</span>{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            <div class="alog-table-wrap"><p class="alog-empty">No non-roster PC logins recorded during this session.</p></div>
+          {% endif %}
+        </section>
+        {% else %}
+        <p class="alog-no-others"><strong>Walk-in / Others:</strong> No logins recorded for this session.</p>
+        {% endif %}
+      </div>
+    </details>
+  </article>
+{% empty %}
+  <p class="alog-empty">No sessions to display in this history.</p>
+{% endfor %}
+
+{% include "accounts/attendance/partials/pagination.html" %}
+</div>
+
+<p class="alog-foot">Attendance is derived from lab PC unlock activity during each session's scheduled time.</p>

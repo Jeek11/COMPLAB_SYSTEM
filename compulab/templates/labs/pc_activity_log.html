@@ -1,0 +1,770 @@
+{% extends base_template|default:"base.html" %}
+{% load pc_lifecycle %}
+{% load static session_roster_flags %}
+{% block title %}PC Activity Log{% endblock %}
+
+{% block content %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<style>
+  /* Stat cards reuse the shared .metric/.metric-icon system from base.html
+     (same 3D gradient icon + auto colored left edge as every other page's
+     stat cards) instead of a page-only flat style — this grid class just
+     controls the column count/spacing for this page's 6-up layout. */
+  .pal-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+  .pal-stats .metric-val { font-size: 19px; line-height: 1.15; }
+  .pal-stats .metric-label { line-height: 1.3; margin-top: 1px; }
+
+  .pal-date-filter { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+  .pal-date-filter-field { width: min(260px, 100%); flex: 0 1 260px; margin-bottom: 0; }
+  .pal-date-filter-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  @media (max-width: 480px) {
+    .pal-date-filter-field { flex: 1 1 100%; }
+    .pal-date-filter-actions { justify-content: stretch; width: 100%; }
+    .pal-date-filter-actions .action-btn { flex: 1; justify-content: center; }
+  }
+
+  /* Full-width PC overview/timeline; session information lives in a modal. */
+  .pal-layout { display: block; }
+  .pal-delete-form button:disabled,
+  .pal-history-export:disabled { opacity: .45; cursor: not-allowed; }
+  .pal-history-export { white-space: nowrap; }
+  .pal-main { min-width: 0; }
+  .pal-modal { width: min(1120px, calc(100vw - 32px)); max-width: 1120px;
+    max-height: calc(100dvh - 32px); margin: auto; padding: 0;
+    color: var(--text); background: var(--surface, #fff);
+    border: 1px solid var(--border); border-radius: 18px;
+    box-shadow: 0 24px 84px rgba(9, 28, 56, .32); }
+  .pal-modal::backdrop { background: rgba(11, 27, 48, .62); }
+  .pal-modal-head { display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; padding: 16px 22px; border-bottom: 1px solid var(--border-soft); }
+  .pal-modal-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .pal-modal-icon { display: flex; width: 37px; height: 37px; flex: 0 0 37px;
+    align-items: center; justify-content: center; border-radius: 10px;
+    color: var(--topbar-accent, #3157f3); background: rgba(58, 98, 245, .11); }
+  .pal-modal-icon svg { width: 20px; height: 20px; }
+  .pal-modal-title { font-size: 18px; font-weight: 700; margin: 0; line-height: 1.25; }
+  .pal-modal-close { width: 34px; height: 34px; flex: 0 0 34px; border: 1px solid transparent;
+    background: transparent; border-radius: 8px; color: var(--text); cursor: pointer;
+    font-size: 23px; line-height: 1; }
+  .pal-modal-close:hover, .pal-modal-close:focus-visible { background: var(--surface-raised, #f2f5f9); border-color: var(--border); }
+  .pal-modal-body { padding: 18px 20px 22px; max-height: calc(100dvh - 112px); overflow-y: auto; }
+  .pal-modal-grid { display: grid; grid-template-columns: minmax(260px, .82fr) minmax(0, 1.62fr);
+    align-items: start; gap: 14px; }
+  .pal-modal-panel { min-width: 0; border: 1px solid var(--border-soft); border-radius: 12px;
+    padding: 16px; background: var(--surface, #fff); }
+  .pal-modal-panel .section-title { margin: 0 0 10px !important; font-size: 14px; }
+  .pal-modal-activity { min-width: 0; }
+  .pal-modal-activity .pal-mini-scroll { max-height: clamp(195px, 32dvh, 325px);
+    overflow-y: auto; overflow-x: auto; scrollbar-gutter: stable;
+    overscroll-behavior: contain; border: 1px solid var(--border-soft); border-radius: 8px; }
+  .pal-modal-activity .pal-mini-table { margin: 0; min-width: 520px; }
+  .pal-modal-activity .pal-mini-table th { position: sticky; top: 0; z-index: 1;
+    background: var(--surface, #fff); }
+  .pal-modal-activity .pal-mini-table td:last-child { min-width: 190px; overflow-wrap: anywhere; }
+  .pal-modal-subsection { padding-top: 15px; margin-top: 16px; border-top: 1px solid var(--border-soft); }
+  .pal-modal-subsection .section-title { margin: 0 0 12px !important; }
+  .pal-modal-chart { width: 116px; height: 116px; flex: 0 0 116px; }
+  .pal-modal-loading { text-align: center; padding: 50px 16px; color: var(--text-dim); }
+  .pal-modal-error { text-align: center; padding: 28px 12px; color: var(--text-dim); }
+  .pal-activity-foot { display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin-top: 8px; flex-wrap: wrap; }
+  .pal-activity-foot .pal-activity-count { margin: 0; }
+  .pal-activity-nav { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .pal-activity-nav .action-btn { white-space: nowrap; }
+  .pal-modal-report { margin-top: 13px; }
+  .pal-modal-open { overflow: hidden !important; }
+  .pal-pc-detail-header { margin-bottom: 14px; }
+  .pal-pc-detail-header .pal-return { margin-right: 3px; }
+  .pal-filter-card { margin-bottom: 16px; padding: 14px 20px; }
+  .pal-filter-card .form-group { margin: 0; }
+  /* Overview actions: PDF, Excel and destructive action share one toolbar. */
+  .pal-timeline-actions .pal-delete-form { display: inline-flex; margin: 0; }
+  .pal-timeline-actions .pal-delete-form .action-btn { white-space: nowrap; }
+  .pal-user-name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+  .pal-user-secondary { display: block; font-size: 11px; line-height: 1.4; color: var(--text-dim); margin-top: 2px; }
+  .pal-group-table td.pal-user-column { min-width: 145px; max-width: 240px; }
+
+  .pal-pc-summary { display:flex; gap: 12px; align-items:center; flex-wrap: wrap; }
+  .pal-table-hint { font-size: 12px; color:var(--text-dim); margin-top:3px; }
+  .pal-section-heading { margin: 0; }
+
+  .pal-pc-id { font-size: 14px; font-weight: 650; color: var(--text); }
+  .pal-pc-sub { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+  .pal-pc-detail-header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .pal-pc-detail-header h2 { margin:0; font-size:18px; }
+  .pal-pc-detail-header p { color:var(--text-dim); margin:3px 0 0; font-size:12px; }
+  .pal-open-btn { white-space:nowrap; }
+  .pal-group-table th, .pal-group-table td { vertical-align:middle; }
+  .pal-group-table td:last-child { text-align:right; }
+  .pal-timeline-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .pal-timeline-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pal-pagination { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; flex-wrap: wrap; gap: 10px; }
+  .pal-page-links { display: flex; gap: 4px; align-items: center; }
+  .pal-page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 12px; color: var(--text-dim); text-decoration: none; }
+  .pal-page-link.active { background: var(--topbar-accent); border-color: var(--topbar-accent); color: var(--topbar-ink-1); font-weight: 600; }
+  .pal-page-link.disabled { opacity: .4; pointer-events: none; }
+
+  .pal-activity-pill { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+  .pal-activity-pill.active { background: var(--green-dim); color: var(--green); }
+  .pal-activity-pill.completed { background: var(--amber-dim); color: var(--amber); }
+
+  .pal-role-pill { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; margin-left: 6px; white-space: nowrap; vertical-align: middle; }
+  .pal-role-pill.admin { background: var(--blue); color: #fff; }
+  .pal-role-pill.incharge { background: var(--purple); color: #fff; }
+  .pal-role-pill.instructor { background: var(--amber); color: #0a0e12; }
+  .pal-role-pill.student { background: var(--gold); color: #0a0e12; }
+
+  .pal-detail-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border-soft); font-size: 12.5px; }
+  .pal-detail-row:last-child { border-bottom: none; }
+  .pal-detail-label { color: var(--text-dim); }
+  .pal-detail-val { color: var(--text); font-weight: 500; text-align: right; }
+
+  .pal-mini-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  .pal-mini-table th { text-align: left; padding: 5px 6px; color: var(--text-dim); font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; border-bottom: 1px solid var(--border); }
+  .pal-mini-table td { padding: 6px; border-bottom: 1px solid var(--border-soft); color: var(--text); }
+  .pal-mini-scroll { max-height: 410px; overflow-y: auto; }
+  .pal-activity-count { margin: 8px 0 4px; font-size: 11px; color: var(--text-dim); }
+
+  .pal-bottom-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 14px; }
+
+  .pal-donut-wrap { display: flex; align-items: center; gap: 18px; }
+  .pal-donut-legend { flex: 1; display: flex; flex-direction: column; gap: 9px; }
+  .pal-donut-legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .pal-donut-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .pal-donut-legend-item .lbl { flex: 1; color: var(--text-dim); }
+  .pal-donut-legend-item .val { font-weight: 600; color: var(--text); }
+
+  .pal-bar-row { margin-bottom: 12px; }
+  .pal-bar-row:last-child { margin-bottom: 0; }
+  .pal-bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+  .pal-bar-label .name { color: var(--text); font-weight: 500; }
+  .pal-bar-label .dur { color: var(--text-dim); }
+  .pal-bar-track { height: 7px; border-radius: 4px; background: var(--surface-raised); overflow: hidden; }
+  .pal-bar-fill { height: 100%; border-radius: 4px; background: var(--topbar-accent); }
+
+  .pal-quick-actions { display: flex; flex-direction: column; gap: 8px; }
+  .pal-quick-actions .action-btn { justify-content: flex-start; width: 100%; }
+
+  @media (max-width: 1200px) and (min-width: 861px) {
+    .pal-stats { grid-template-columns: repeat(3, 1fr); }
+  }
+  /* Below 860px there's no honest way to fit a 300px-min sidebar next to
+     the main timeline, so the two-column layout stacks — and below that,
+     the card grids need real column counts, not just smaller versions of
+     the same 6/3-column layout. */
+  @media (max-width: 860px) {
+    .pal-modal-grid { grid-template-columns: 1fr; }
+    .pal-stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .pal-stats .metric.with-icon { padding: 9px; gap: 8px; border-radius: 10px; }
+    .pal-stats .metric-icon { width: 30px; height: 30px; }
+    .pal-stats .metric-icon svg { width: 15px; height: 15px; }
+    .pal-stats .metric-val { font-size: 14px; }
+    .pal-stats .metric-label { font-size: 9px; }
+    .pal-bottom-grid { grid-template-columns: 1fr; gap: 8px; }
+  }
+  @media (max-width: 480px) {
+    .pal-stats { grid-template-columns: repeat(2, 1fr); }
+    .pal-donut-wrap { flex-direction: column; align-items: stretch; }
+    .pal-filter-card { padding: 12px; }
+    .pal-pc-detail-header h2 { font-size: 17px; }
+    .pal-timeline-actions .action-btn { justify-content: center; }
+    .pal-modal { width: calc(100vw - 14px); max-height: calc(100dvh - 14px); }
+    .pal-modal-head { padding: 12px 14px; }
+    .pal-modal-title { font-size: 16px; }
+    .pal-modal-body { padding: 12px; max-height: calc(100dvh - 85px); }
+    .pal-modal-panel { padding: 12px; }
+    .pal-modal-activity .pal-mini-scroll { max-height: 280px; }
+  }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>PC Activity Log</h1>
+    <div class="sub">{% if opened_pc %}Session history and application activity for the selected computer.{% else %}Review PC usage and session history.{% endif %}</div>
+  </div>
+</div>
+
+{% if not opened_pc %}
+<div id="palStatsRoot">
+<div class="pal-stats">
+  <div class="metric with-icon">
+    <div class="metric-icon ic-green">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <div>
+      <div class="metric-val">{{ stats.total_sessions_today }}</div>
+      <div class="metric-label">Sessions Today</div>
+    </div>
+  </div>
+  <div class="metric with-icon">
+    <div class="metric-icon ic-blue">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <div>
+      <div class="metric-val">{{ stats.active_students_now }}</div>
+      <div class="metric-label">Active Users Now</div>
+    </div>
+  </div>
+  <div class="metric with-icon">
+    <div class="metric-icon ic-purple">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <div class="metric-val">{{ stats.total_logs_today }}</div>
+      <div class="metric-label">Total Logs Today</div>
+    </div>
+  </div>
+  <div class="metric with-icon">
+    <div class="metric-icon ic-amber">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <div class="metric-val">{{ stats.avg_session_duration }}</div>
+      <div class="metric-label">Avg Session Duration</div>
+    </div>
+  </div>
+  <div class="metric with-icon">
+    <div class="metric-icon ic-green">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <div>
+      <div class="metric-val">{{ stats.active_pcs_now }}</div>
+      <div class="metric-label">Active PCs Now</div>
+    </div>
+  </div>
+  <div class="metric with-icon">
+    <div class="metric-icon ic-red">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2 8 4-16 2 8h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <div class="metric-val">{{ stats.pc_utilization_pct }}%</div>
+      <div class="metric-label">PC Utilization Today</div>
+    </div>
+  </div>
+</div>
+</div>
+{% endif %}
+
+{% if opened_pc %}
+<div class="pal-pc-detail-header">
+  <a href="{% url 'pc_activity_log' %}{% if filter_qs %}?{{ filter_qs }}{% endif %}" class="action-btn small pal-return">
+    <svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to PC List
+  </a>
+  <div>
+    <h2>{{ opened_pc.pc.pc_id }}{{ opened_pc.pc|pc_badge }} <span style="font-weight:500;color:var(--text-dim);">/ Session History</span></h2>
+    <p>{{ opened_pc.session_count }} session{{ opened_pc.session_count|pluralize }}{% if selected_day %} · {{ selected_day }}{% endif %} · {{ opened_pc.duration_display }} total</p>
+  </div>
+</div>
+{% endif %}
+<div class="card pal-filter-card">
+  <form method="get" class="pal-date-filter" aria-label="Filter PC activity by date">
+    <div class="form-group pal-date-filter-field">
+      <label class="form-label" for="day">Date</label>
+      <input type="date" name="day" id="day" class="form-control" value="{{ selected_day }}">
+      {% if opened_pc %}<input type="hidden" name="detail_pc" value="{{ opened_pc.pc.pk }}">{% endif %}
+    </div>
+    <div class="pal-date-filter-actions">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-filter"/></svg> Filter</button>
+      <a href="{% url 'pc_activity_log' %}{% if opened_pc %}?detail_pc={{ opened_pc.pc.pk }}{% endif %}" class="action-btn small"><svg class="btn-icon"><use href="#icon-x"/></svg> Clear</a>
+    </div>
+  </form>
+</div>
+
+<script src="{% static 'js/dashboard.js' %}"></script>
+<div id="palMainRoot">
+{% if opened_pc %}
+<div class="pal-layout">
+  <div class="pal-main">
+{% else %}
+<div class="pal-layout">
+  <div class="pal-main">
+{% endif %}
+    <div class="card">
+      <div class="pal-timeline-head">
+        <div>
+          <div class="section-title pal-section-heading" style="margin-bottom:0;">{% if opened_pc %}Session Timeline{% else %}PC Activity Overview{% endif %}</div>
+          {% if opened_pc %}<div class="pal-table-hint">Sessions recorded on {{ opened_pc.pc.pc_id }} only</div>{% else %}<div class="pal-table-hint">One row per PC · Exports match this page{% if selected_day %} and selected date{% endif %}</div>{% endif %}
+        </div>
+        <div class="pal-timeline-actions">
+          {% if not opened_pc %}
+          <a href="{% url 'export_pc_activity_log' %}?scope=overview&amp;{% if selected_day %}day={{ selected_day|urlencode }}&amp;{% endif %}page={{ page }}&amp;format=pdf" class="action-btn small" title="Export only the PC rows shown on this page"><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> Export PDF</a>
+          <a href="{% url 'export_pc_activity_log' %}?scope=overview&amp;{% if selected_day %}day={{ selected_day|urlencode }}&amp;{% endif %}page={{ page }}&amp;format=excel" class="action-btn small primary" title="Export only the PC rows shown on this page"><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Export Excel</a>
+          {% elif opened_pc.session_count %}
+          {# Same filters and order as this Session Timeline (all pages). #}
+          <a href="{% url 'export_pc_session_history' %}?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}detail_pc={{ opened_pc.pc.pk }}&amp;format=pdf" class="action-btn small pal-history-export" title="Export {{ opened_pc.pc.pc_id }}'s session history{% if selected_day %} for this date{% endif %} as PDF"><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> Export PDF</a>
+          <a href="{% url 'export_pc_session_history' %}?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}detail_pc={{ opened_pc.pc.pk }}&amp;format=excel" class="action-btn small primary pal-history-export" title="Export {{ opened_pc.pc.pc_id }}'s session history{% if selected_day %} for this date{% endif %} as Excel"><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Export Excel</a>
+          {% else %}
+          <button type="button" class="action-btn small pal-history-export" disabled aria-disabled="true" title="No sessions to export for this filter."><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> Export PDF</button>
+          <button type="button" class="action-btn small primary pal-history-export" disabled aria-disabled="true" title="No sessions to export for this filter."><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Export Excel</button>
+          {% endif %}
+          <form class="pal-delete-form" method="post" action="{% url 'delete_pc_activity_log' %}"
+                onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {
+                  title: {% if opened_pc %}'Delete selected PC logs?'{% elif filtered %}'Delete activity logs for this date?'{% else %}'Delete ALL activity logs?'{% endif %},
+                  text: {% if opened_pc %}'This deletes all activity logs for this PC matching the filters. It cannot be undone.'{% elif filtered %}'This deletes every sample matching the current filters. This cannot be undone.'{% else %}'This deletes ALL PC activity records in the database. This cannot be undone. Export a backup first.'{% endif %},
+                  confirmButtonText: 'Yes, delete'
+                });">
+            {% csrf_token %}
+            <input type="hidden" name="lab" value="{{ selected_lab }}">
+            <input type="hidden" name="pc" value="{% if opened_pc %}{{ opened_pc.pc.pk }}{% else %}{{ selected_pc }}{% endif %}">
+            <input type="hidden" name="student" value="{{ selected_student }}">
+            <input type="hidden" name="day" value="{{ selected_day }}">
+            <input type="hidden" name="time_range" value="{{ selected_time_range }}">
+            <input type="hidden" name="q" value="{{ search_query }}">
+            <input type="hidden" name="return_qs" value="{{ request.GET.urlencode }}">
+            <button type="submit" class="action-btn small" style="border-color:#ff5d5d; color:#ff5d5d;"{% if opened_pc and not opened_pc_has_logs %} disabled aria-disabled="true" title="{{ opened_pc.pc.pc_id }} has no saved activity logs."{% endif %}>
+              <svg class="btn-icon"><use href="#icon-trash"/></svg>
+              {% if opened_pc %}Delete PC Logs{% elif filtered %}Delete filtered{% else %}Delete all logs{% endif %}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        {% if opened_pc %}
+        <table class="table">
+          <thead>
+            <tr><th>Login Time</th><th>User</th><th>Duration</th><th>Status</th><th>Details</th></tr>
+          </thead>
+          <tbody>
+            {% for row in timeline %}
+              <tr>
+                <td style="white-space:nowrap;">{{ row.time|date:"M d, g:i A" }}</td>
+                <td>{% if row.student %}{{ row.student.display_name }}<span class="pal-role-pill {{ row.student.role }}">{{ row.student.get_role_display }}</span>{% elif row.guest_name %}{{ row.guest_name }} <span class="helptext">(Guest)</span>{% else %}—{% endif %}</td>
+                <td>{{ row.duration_display }}</td>
+                <td><span class="pal-activity-pill {{ row.status }}">{% if row.status == 'active' %}Active{% else %}Completed{% endif %}</span></td>
+                <td>
+                  <a class="action-btn icon-only small pal-session-open" data-session-key="{{ row.session_key }}" href="?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}detail_pc={{ opened_pc.pc.pk }}&amp;page={{ page }}&amp;session={{ row.session_key }}#pal-session-modal" title="View session details" aria-label="View session details">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
+                  </a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="empty pal-sessions-empty">{% if selected_day %}No sessions found for {{ opened_pc.pc.pc_id }} on {% if selected_day_date %}{{ selected_day_date|date:"M j, Y" }}{% else %}{{ selected_day }}{% endif %}.{% elif opened_pc_has_logs %}No sessions match these filters.{% else %}No sessions recorded for {{ opened_pc.pc.pc_id }} yet.{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <table class="table pal-group-table">
+          <thead>
+            <tr><th>Computer</th><th>User</th><th>Sessions</th><th>Total Usage</th><th>Last Activity</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            {% for group in pc_groups %}
+            <tr>
+              <td><div class="pal-pc-id">{{ group.pc.pc_id }}{{ group.pc|pc_badge }}</div><div class="pal-pc-sub">{{ group.pc.lab.name }}</div></td>
+              <td class="pal-user-column">
+                {% if group.last_user %}
+                  <span class="pal-user-name">{{ group.last_user.display_name }}</span>
+                  <span class="pal-user-secondary">{{ group.last_user.get_role_display }}</span>
+                {% elif group.last_guest %}
+                  <span class="pal-user-name">{{ group.last_guest }}</span>
+                  <span class="pal-user-secondary">Guest</span>
+                {% else %}
+                  <span class="pal-user-secondary">Unknown user</span>
+                {% endif %}
+              </td>
+              <td>{{ group.session_count }}</td>
+              <td style="white-space:nowrap;">{{ group.duration_display }}</td>
+              <td style="white-space:nowrap;">{{ group.last_activity|date:"M d, Y g:i A" }}</td>
+              <td><span class="pal-activity-pill {% if group.active_count %}active{% else %}completed{% endif %}">{% if group.active_count %}Active{% else %}Completed{% endif %}</span></td>
+              <td><a class="action-btn small primary pal-open-btn" href="?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}detail_pc={{ group.pc.pk }}">View Activity</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="empty">No PC activity{% if filtered %} matches your filters{% endif %} yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+      </div>
+
+      {% if total_entries %}
+      <div class="pal-pagination">
+        <div style="font-size:12px; color:var(--text-dim);">
+          Showing {{ page_start }} to {{ page_end }} of {{ total_entries }} {% if opened_pc %}sessions{% else %}PCs{% endif %}
+        </div>
+        <div class="pal-page-links">
+          <a class="pal-page-link {% if page <= 1 %}disabled{% endif %}" href="?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}{% if opened_pc %}detail_pc={{ opened_pc.pc.pk }}&amp;{% endif %}page={{ page|add:'-1' }}">‹</a>
+          {% for p in page_range %}
+            {% if p == 1 or p == total_pages or p >= page|add:'-2' and p <= page|add:'2' %}
+              <a class="pal-page-link {% if p == page %}active{% endif %}" href="?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}{% if opened_pc %}detail_pc={{ opened_pc.pc.pk }}&amp;{% endif %}page={{ p }}">{{ p }}</a>
+            {% elif p == 2 or p == total_pages|add:'-1' %}
+              <span style="color:var(--text-faint); font-size:12px;">…</span>
+            {% endif %}
+          {% endfor %}
+          <a class="pal-page-link {% if page >= total_pages %}disabled{% endif %}" href="?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}{% if opened_pc %}detail_pc={{ opened_pc.pc.pk }}&amp;{% endif %}page={{ page|add:'1' }}">›</a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div><!-- .pal-layout -->
+{% not_in_session_audit %}
+</div><!-- #palMainRoot -->
+
+  {% if opened_pc %}
+  <dialog id="palSessionModal" class="pal-modal" aria-labelledby="palSessionModalTitle" aria-modal="true">
+    {% with pal_title="Session Details — "|add:opened_pc.pc.pc_id %}
+    {% include "partials/modal_header.html" with icon="icon-power" title=pal_title title_id="palSessionModalTitle" close_attrs="data-pal-close" %}
+    {% endwith %}
+    <div class="pal-modal-body" id="palSessionModalContent" data-session-key="{{ selected_session.key|default:'' }}">
+      {% if selected_session %}
+      <div class="pal-modal-grid">
+        <section class="pal-modal-panel" aria-label="Session information">
+          <div class="section-title">Session Information</div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Name</span><span class="pal-detail-val">{% if selected_session.student %}{{ selected_session.student.display_name }}{% elif selected_session.guest_name %}{{ selected_session.guest_name }} (Guest){% else %}—{% endif %}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Role</span><span class="pal-detail-val">{% if selected_session.student %}<span class="pal-role-pill {{ selected_session.student.role }}">{{ selected_session.student.get_role_display }}</span>{% elif selected_session.guest_name %}<span class="helptext">Unverified guest</span>{% else %}—{% endif %}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">ID Number</span><span class="pal-detail-val">{{ selected_session.student.id_number|default:"—" }}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Laboratory</span><span class="pal-detail-val">{{ selected_session.pc.lab.name }}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">PC</span><span class="pal-detail-val">{{ selected_session.pc.pc_id }}{{ selected_session.pc|pc_badge }}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Login Time</span><span class="pal-detail-val">{{ selected_session.login_time|date:"M d, Y g:i:s A" }}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Logout Time</span><span class="pal-detail-val">{% if selected_session.logout_time %}{{ selected_session.logout_time|date:"M d, Y g:i:s A" }}{% else %}Still active{% endif %}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Duration</span><span class="pal-detail-val">{{ selected_session_duration_long }}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Status</span><span class="pal-detail-val"><span class="pal-activity-pill {{ selected_session.status }}">{% if selected_session.status == 'active' %}Active{% else %}Completed{% endif %}</span></span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Session Type</span><span class="pal-detail-val">{% if selected_session.via_override %}Override{% elif selected_session.scheduling_session %}Regular Session{% else %}Walk-in / Unscheduled{% endif %}</span></div>
+          <div class="pal-detail-row"><span class="pal-detail-label">Record Source</span><span class="pal-detail-val">PC Agent</span></div>
+        </section>
+        <section class="pal-modal-panel pal-modal-activity" aria-label="Window and application activity">
+          <div class="section-title">Window / Application Activity</div>
+          <div class="pal-activity-count">{{ activity_count }} window changes recorded for this session</div>
+          <div class="pal-mini-scroll" id="palActivityScroll" tabindex="0" aria-label="Scroll through all recorded window and application activity">
+            <table class="pal-mini-table">
+              <thead><tr><th>Time</th><th>Site</th><th>Window Title</th></tr></thead>
+              <tbody id="palActivityRows">
+                {% for b in selected_session_blocks_recent_first %}
+                  <tr><td style="white-space:nowrap;">{{ b.start|date:"g:i A" }}</td><td>{{ b.site_label|default:"—" }}</td><td>{{ b.title|default:"—" }}</td></tr>
+                {% empty %}
+                  <tr><td colspan="3" class="empty">No window changes recorded for this session.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="pal-activity-foot">
+            <span class="pal-activity-count" id="palActivityShown" aria-live="polite">Showing {{ activity_end }} of {{ activity_count }} recorded changes</span>
+            <div class="pal-activity-nav" id="palActivityNav">
+              {% if activity_page < activity_pages %}
+                <a id="palNextActivityPage" class="action-btn small" href="?{% if filter_qs %}{{ filter_qs }}&amp;{% endif %}detail_pc={{ opened_pc.pc.pk }}&amp;page={{ page }}&amp;session={{ selected_session.key }}&amp;activity_page={{ activity_page|add:1 }}#pal-session-modal">Load more activity</a>
+              {% else %}<span>All saved activity shown</span>{% endif %}
+            </div>
+          </div>
+          <div class="pal-modal-report">
+            <a href="{% url 'export_pc_activity_log' %}?session={{ selected_session.key }}&amp;format=pdf" class="action-btn small primary"><svg class="btn-icon"><use href="#icon-eye"/></svg> View Full Session Report</a>
+          </div>
+          <div class="pal-modal-subsection">
+            <div class="section-title">Most Used Applications <span style="font-weight:400;color:var(--text-dim);">(Selected PC)</span></div>
+            {% if most_used_apps %}
+              <div class="pal-donut-wrap">
+                <div class="pal-modal-chart"><canvas id="palModalAppChart" aria-label="Most used applications chart" role="img"></canvas></div>
+                <div class="pal-donut-legend">
+                  {% for app in most_used_apps %}
+                    <div class="pal-donut-legend-item" data-app-pct="{{ app.pct }}" data-app-name="{{ app.name }}" data-app-color="{{ app.color }}">
+                      <span class="pal-donut-dot" style="background:{{ app.color }}"></span><span class="lbl">{{ app.name }}</span><span class="val">{{ app.pct }}%</span>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% else %}<p class="empty">No application activity recorded for this PC.</p>{% endif %}
+          </div>
+        </section>
+      </div>
+      {% else %}<div class="pal-modal-error">No session selected.</div>{% endif %}
+    </div>
+  </dialog>
+  {% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Session details modal: one overlay, independently scrollable activity history.
+// The server already provides 50 saved window changes per activity_page.
+// Load subsequent pages on scroll instead of cutting off the session or
+// rendering thousands of records on first open.
+(function () {
+  var dialog = document.getElementById('palSessionModal');
+  if (!dialog || typeof dialog.showModal !== 'function') return;
+  var fetchController = null;
+  var loadingMore = false;
+  var currentChart = null;
+  var lastTrigger = null;
+  var activeRequest = 0;
+  var contentPanel = document.querySelector('.content');
+  var oldOverflow = '';
+
+  function stopChart() {
+    if (currentChart) { currentChart.destroy(); currentChart = null; }
+  }
+  function drawChart() {
+    stopChart();
+    if (typeof Chart === 'undefined') return;
+    var canvas = dialog.querySelector('#palModalAppChart');
+    if (!canvas) return;
+    var data = Array.prototype.slice.call(dialog.querySelectorAll('.pal-donut-legend-item[data-app-pct]'));
+    if (!data.length) return;
+    currentChart = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: data.map(function (n) { return n.dataset.appName; }),
+        datasets: [{
+          data: data.map(function (n) { return Number(n.dataset.appPct) || 0; }),
+          backgroundColor: data.map(function (n) { return n.dataset.appColor; }),
+          borderWidth: 0
+        }]
+      },
+      options: { cutout: '68%', plugins: { legend: { display: false } },
+        responsive: true, maintainAspectRatio: false }
+    });
+  }
+  function showDialog() {
+    if (!dialog.open) {
+      lastTrigger = document.activeElement;
+      if (contentPanel) { oldOverflow = contentPanel.style.overflow; contentPanel.classList.add('pal-modal-open'); }
+      dialog.showModal();
+    }
+    drawChart();
+    var scroll = dialog.querySelector('#palActivityScroll');
+    if (scroll) {
+      scroll.scrollTop = 0;
+      // When the first 50 rows do not fill the scrollable area, try next page.
+      if (scroll.scrollHeight <= scroll.clientHeight + 64) loadMore();
+    }
+  }
+  function setLoading(message) {
+    stopChart();
+    var panel = dialog.querySelector('#palSessionModalContent');
+    if (panel) panel.innerHTML = '<div class="pal-modal-loading">' + message + '</div>';
+  }
+  function fetchDocument(url) {
+    return fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
+      .then(function (html) { return new DOMParser().parseFromString(html, 'text/html'); });
+  }
+  function openSession(url, key) {
+    var panel = dialog.querySelector('#palSessionModalContent');
+    var currentKey = panel && panel.dataset.sessionKey;
+    if (currentKey && currentKey === key && panel.querySelector('.pal-modal-grid')) {
+      showDialog(); return;
+    }
+    // Ignore out-of-order requests if the user selects another session quickly.
+    var requestNumber = ++activeRequest;
+    if (fetchController) fetchController.abort();
+    fetchController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    if (!dialog.open) {
+      lastTrigger = document.activeElement;
+      if (contentPanel) { oldOverflow = contentPanel.style.overflow; contentPanel.classList.add('pal-modal-open'); }
+      dialog.showModal();
+    }
+    setLoading('Loading session details…');
+    fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      signal: fetchController ? fetchController.signal : undefined })
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
+      .then(function (html) {
+        if (requestNumber !== activeRequest || !dialog.open) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var updated = doc.querySelector('#palSessionModalContent');
+        if (!updated || updated.dataset.sessionKey !== key || !updated.querySelector('.pal-modal-grid')) {
+          throw new Error('The requested session was not found');
+        }
+        var heading = doc.querySelector('#palSessionModalTitle');
+        if (heading) dialog.querySelector('#palSessionModalTitle').textContent = heading.textContent;
+        dialog.querySelector('#palSessionModalContent').replaceWith(updated);
+        showDialog();
+      })
+      .catch(function (error) {
+        if (error.name === 'AbortError' || requestNumber !== activeRequest || !dialog.open) return;
+        var panel = dialog.querySelector('#palSessionModalContent');
+        if (!panel) return;
+        panel.innerHTML = '';
+        var box = document.createElement('div');
+        box.className = 'pal-modal-error';
+        box.textContent = 'Could not load the selected session. Please try again.';
+        var retry = document.createElement('a');
+        retry.className = 'action-btn small';
+        retry.href = url;
+        retry.textContent = 'Open session page';
+        box.appendChild(document.createElement('br'));
+        box.appendChild(retry);
+        panel.appendChild(box);
+      });
+  }
+  function loadMore() {
+    if (!dialog.open || loadingMore) return;
+    var next = dialog.querySelector('#palNextActivityPage');
+    if (!next) return;
+    loadingMore = true;
+    var url = next.href;
+    var originalText = next.textContent;
+    next.textContent = 'Loading…';
+    next.setAttribute('aria-disabled', 'true');
+    // Guard against a late page of PC 01 activity getting appended to PC 02.
+    var sessionKey = dialog.querySelector('#palSessionModalContent')?.dataset.sessionKey;
+    var requestNumber = activeRequest;
+    fetchDocument(url).then(function (doc) {
+      var updated = doc.querySelector('#palSessionModalContent');
+      var current = dialog.querySelector('#palSessionModalContent');
+      if (!dialog.open || requestNumber !== activeRequest || !updated || !current ||
+          updated.dataset.sessionKey !== sessionKey || current.dataset.sessionKey !== sessionKey) return;
+      var target = current.querySelector('#palActivityRows');
+      var source = updated.querySelector('#palActivityRows');
+      if (!target || !source) return;
+      Array.prototype.slice.call(source.children).forEach(function (row) {
+        target.appendChild(document.importNode(row, true));
+      });
+      var status = current.querySelector('#palActivityShown');
+      if (status) status.textContent = 'Showing ' + target.querySelectorAll('tr').length + ' of ' +
+        (updated.querySelector('.pal-modal-activity .pal-activity-count')?.textContent.match(/^\d+/)?.[0] || target.querySelectorAll('tr').length) + ' recorded changes';
+      var nav = current.querySelector('#palActivityNav');
+      var updatedNav = updated.querySelector('#palActivityNav');
+      if (nav && updatedNav) nav.innerHTML = updatedNav.innerHTML;
+    }).catch(function () {
+      var active = dialog.querySelector('#palNextActivityPage');
+      if (active && active.href === url) {
+        active.textContent = 'Retry loading activity';
+        active.removeAttribute('aria-disabled');
+      }
+    }).finally(function () {
+      loadingMore = false;
+      var active = dialog.querySelector('#palNextActivityPage');
+      if (active && active.href === url && active.textContent === 'Loading…') {
+        active.textContent = originalText;
+        active.removeAttribute('aria-disabled');
+      }
+    });
+  }
+  // Event delegation survives the 15-second table refresh.
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest('a.pal-session-open');
+    if (link && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      openSession(link.href, link.dataset.sessionKey);
+    }
+  });
+  dialog.addEventListener('click', function (event) {
+    if (event.target.closest('[data-pal-close]')) dialog.close();
+    var next = event.target.closest('#palNextActivityPage');
+    if (next) { event.preventDefault(); loadMore(); }
+  });
+  dialog.addEventListener('scroll', function (event) {
+    if (event.target.id !== 'palActivityScroll') return;
+    var scroll = event.target;
+    if (scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 90) loadMore();
+  }, true);
+  // Native dialog handles Escape and traps keyboard focus.
+  dialog.addEventListener('close', function () {
+    activeRequest++;
+    if (fetchController) fetchController.abort();
+    stopChart();
+    if (contentPanel) { contentPanel.classList.remove('pal-modal-open'); contentPanel.style.overflow = oldOverflow; }
+    if (lastTrigger && lastTrigger.isConnected) lastTrigger.focus({ preventScroll: true });
+    lastTrigger = null;
+    var current = new URL(window.location.href);
+    if (current.searchParams.has('session')) {
+      current.searchParams.delete('session');
+      current.searchParams.delete('activity_page');
+      history.replaceState(history.state, '', current.pathname + current.search + current.hash.replace('#pal-session-modal', ''));
+    }
+  });
+  // Fallback URLs remain useful if Javascript was disabled / link opened in a new tab.
+  if (new URLSearchParams(window.location.search).has('session') &&
+      dialog.querySelector('#palSessionModalContent[data-session-key] .pal-modal-grid')) {
+    showDialog();
+  }
+})();
+
+// ---------------------------------------------------------------------
+// Auto-refresh: pulls fresh data periodically so new PC activity shows
+// up without a manual F5 — WITHOUT a full page reload/navigation. A real
+// reload was the cause of the visible "jump"/flash Yan noticed: white
+// flash while the browser re-requests everything, then a snap back to
+// the top of the page before scroll got restored.
+//
+// Instead, this fetches the SAME url (so it keeps whatever filters are
+// active in the querystring), parses the returned HTML, and swaps in
+// just the two data containers that actually change:
+//   #palStatsRoot  — the 6 stat cards at the top
+//   #palMainRoot   — the timeline table, pagination, session details
+//                    side panel, and the "Most Used Applications" chart
+// The date-only filter form is
+// deliberately OUTSIDE both containers, so it's never touched — nothing
+// to reset or flicker while someone is mid-filter.
+//
+// Chart.js needs a bit of extra care: swapping #palMainRoot's innerHTML
+// replaces the <canvas> element the old chart was drawn on, so the old
+// Chart instance would be pointing at a dead canvas. The inline script
+// block that builds that chart lives INSIDE #palMainRoot for exactly
+// this reason — re-executing it after every swap (see runScripts below)
+// rebuilds the chart against the new canvas each time.
+// ---------------------------------------------------------------------
+(function () {
+  var AUTO_REFRESH_MS = 15000; // 15 seconds
+  var lastScrollAt = 0;
+
+  // The page layout (base.html) is a fixed-height flex shell — `.app` is
+  // pinned to 100vh and it's the inner `.content` panel that actually
+  // scrolls (overflow-y: auto), not the window/document.
+  var scrollEl = document.querySelector('.content') || document.scrollingElement || document.documentElement;
+
+  scrollEl.addEventListener('scroll', function () {
+    lastScrollAt = Date.now();
+  }, { passive: true });
+
+  function isUserBusy() {
+    if (document.getElementById('palSessionModal')?.open) return true;
+    if (typeof appModalBackdrop !== 'undefined' && appModalBackdrop && appModalBackdrop.classList.contains('open')) return true;
+    if (document.querySelector('.swal2-container')) return true;
+    var active = document.activeElement;
+    if (active) {
+      var tag = active.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) {
+        return true;
+      }
+    }
+    // Skip a refresh if the user scrolled within the last couple of
+    // seconds — mid-scroll is exactly when a swap feels most jarring.
+    if (Date.now() - lastScrollAt < 2000) return true;
+    return false;
+  }
+
+  // Re-runs any <script> tags found inside a freshly-swapped container.
+  // Scripts inserted via innerHTML don't execute on their own — this
+  // clones each one into a brand-new <script> element (which DOES run)
+  // and swaps it in, so the Chart.js init block fires again.
+  function runScripts(container) {
+    Array.prototype.slice.call(container.querySelectorAll('script')).forEach(function (oldScript) {
+      var newScript = document.createElement('script');
+      for (var i = 0; i < oldScript.attributes.length; i++) {
+        var attr = oldScript.attributes[i];
+        newScript.setAttribute(attr.name, attr.value);
+      }
+      newScript.textContent = oldScript.textContent;
+      oldScript.parentNode.replaceChild(newScript, oldScript);
+    });
+  }
+
+  function swap(id, newDoc) {
+    var oldEl = document.getElementById(id);
+    var newEl = newDoc.getElementById(id);
+    if (!oldEl || !newEl) return;
+    oldEl.innerHTML = newEl.innerHTML;
+    runScripts(oldEl);
+  }
+
+  function refresh() {
+    if (isUserBusy()) return;
+    fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (res) { return res.ok ? res.text() : null; })
+      .then(function (html) {
+        if (!html || isUserBusy()) return;
+        var newDoc = new DOMParser().parseFromString(html, 'text/html');
+        swap('palStatsRoot', newDoc);
+        swap('palMainRoot', newDoc);
+      })
+      .catch(function (err) {
+        console.error('PC activity log refresh failed:', err);
+      });
+  }
+
+  setInterval(refresh, AUTO_REFRESH_MS);
+})();
+</script>
+{% endblock %}

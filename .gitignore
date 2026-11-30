@@ -1,0 +1,80 @@
+# Secrets — never commit these
+.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+env/
+
+# Django
+db.sqlite3
+db.sqlite3.backup
+staticfiles/
+server_log.txt
+
+# OS/editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Python 3.12 runtime/test environments (Django 5.0 does not support 3.14)
+.venv312/
+.venv312-test/
+
+# Never commit runtime data, uploads, logs or local backup copies.
+# (Ignore rules only affect untracked files; nothing on disk is removed.)
+logs/
+*.log
+media/
+*.sqlite3*
+*.backup
+*.backup_*
+*.before_repair_*
+*_before_restore.html
+attendance_repair_backup_*/
+migration_conflict_backup/
+
+# Generated artefacts and data dumps (untracked during the security audit;
+# local copies are kept). Old copies remain in git history.
+/data.json
+/data_backup.json
+/server_log.txt
+/static.zip
+/structure.txt
+# Holds the real PC agent shared secret; use agent_config.example.json.
+lab_pc_agent/agent_config.json
+
+# Local staging environment (compulab/settings_staging.py)
+staging_data/
+
+# Database dumps and data backups: full copies of users, emails and password
+# hashes. Never commit them (keep them outside the project folder).
+*.sql
+*.sql.gz
+*.dump
+*.bak
+backup_*.json
+*_before_fix.json
+
+# Any virtual environment folder (.venv, .venv312, .venv312-test, ...).
+.venv*/
+venv/
+
+# Folder for files waiting to be removed by hand.
+_to_delete/
+
+# Loose working artifacts: one-off patch/apply scripts, test-result dumps and
+# ad-hoc report notes. Keep real documentation in README.md / *SETUP*.md.
+*.diff
+*.patch
+/apply_*.py
+*_test_results.txt
+/README_RESOLUTION_CONFIRMATION.txt
+/COMPULAB_DASHBOARD_FUNCTIONAL_TEST_REPORT.md
+
+# Old, unused template copies (Django reads compulab/templates only).
+/templates/
+# Unused 2.7 MB image (the login page uses login-bg.jpg).
+/static/img/login-bg.png

@@ -1,0 +1,31 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Remove PC{% endblock %}
+
+{% block content %}
+{# modal header band hints (hidden; read by appModalDecorate in base.html) #}
+<div hidden data-modal-kind="confirm"></div>
+
+<div class="page-header">
+  <div>
+    <h1>Remove PC</h1>
+    <div class="sub">This action cannot be undone</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:480px">
+  <p style="font-size:13px; margin-bottom:20px; line-height:1.6;">
+    Are you sure you want to remove <strong>{{ pc.pc_id }}</strong> from <strong>{{ pc.lab.name }}</strong>?
+    Any issue reports linked to it will keep their history, but the PC record itself will be gone.
+    Its PC activity log samples are deleted with it. A PC that has been assigned to a reservation
+    can't be removed (set it to Under Maintenance instead).
+  </p>
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-actions">
+      <button type="submit" class="action-btn danger"><svg class="btn-icon"><use href="#icon-trash"/></svg> Yes, remove PC</button>
+      <a href="{% url 'lab_list' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

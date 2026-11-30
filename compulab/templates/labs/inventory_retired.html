@@ -1,0 +1,127 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Retired Equipment{% endblock %}
+{% block content %}
+<style>
+.retired-wrap{max-width:100%;min-width:0}.retired-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.retired-head h1{font-size:23px;margin:0}.retired-muted{color:var(--text-dim);font-size:13px}
+.retired-filters{display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:10px;align-items:end;margin-bottom:18px}
+.retired-filters label{display:block;font-size:12px;color:var(--text-dim);margin-bottom:5px}
+.retired-filters input,.retired-filters select{width:100%;min-width:0}
+.retired-table-scroll{width:100%;overflow-x:auto}.retired-table{width:100%;border-collapse:collapse;min-width:830px}
+.retired-table th,.retired-table td{padding:12px 10px;text-align:left;border-bottom:1px solid var(--border-soft);font-size:12.5px}
+.retired-table th{font-size:11px;color:var(--text-dim);text-transform:uppercase;white-space:nowrap}
+.retired-table td{vertical-align:middle}.retired-tag{font-family:monospace}.retired-pill{padding:4px 9px;border-radius:99px;background:var(--surface-raised);font-size:11px}
+/* Matches existing Inventory and Maintenance action-button styling. */
+.retired-export-bar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.retired-export-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.retired-row-check,.retired-check-all{width:17px;height:17px;accent-color:var(--blue,#315efb);cursor:pointer}
+.retired-export-help{font-size:12px;color:var(--text-dim)}
+.retired-select-group{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;min-width:0;flex:1 1 320px}
+.retired-select-group .retired-export-help#retired-select-help{flex-basis:100%}
+.retired-export-actions .retired-export-help{flex-basis:100%;text-align:right}
+.retired-check-cell{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.retired-row-check:disabled{cursor:not-allowed;opacity:.45}
+.retired-reason{font-size:11px;color:var(--text-faint)}
+@media(max-width:850px){.retired-export-actions .retired-export-help{text-align:left}}
+.retired-page{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.retired-page-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.retired-page-links a,.retired-page-links span{padding:7px 10px;border:1px solid var(--border-soft);border-radius:7px;text-decoration:none;font-size:12px}
+.retired-page-links [aria-current="page"]{background:var(--blue);color:white}
+@media(max-width:850px){.retired-filters{grid-template-columns:1fr 1fr}.retired-filters .retired-search{grid-column:1/-1}}
+@media(max-width:480px){.retired-filters{grid-template-columns:1fr}.retired-filters .retired-search{grid-column:auto}}
+</style>
+<div class="retired-wrap">
+  <div class="retired-head">
+    <div><h1>Retired Equipment</h1><div class="retired-muted">Archived records · View only · {{ retired_count }} total retired item{{ retired_count|pluralize }}{% if removed_count %} · {{ removed_count }} removed from this list (kept in exports){% endif %}</div></div>
+  </div>
+  {% include "labs/partials/inventory_toolbar.html" with active="retired" %}
+  <div class="card">
+    <form method="get" class="retired-filters" aria-label="Retired equipment filters">
+      <div class="retired-search"><label for="retired-search">Search equipment</label><input id="retired-search" class="form-control" type="search" name="q" value="{{ search_q }}" placeholder="Asset tag, name, model, serial"></div>
+      <div><label for="retired-type">Equipment Type</label><select class="form-control" id="retired-type" name="type"><option value="">All types</option>{% for value,label in type_choices %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {% if request.user.role == 'admin' %}<div><label for="retired-lab">Laboratory</label><select class="form-control" id="retired-lab" name="lab"><option value="">All laboratories</option>{% for lab in labs %}<option value="{{ lab.pk }}" {% if selected_lab == lab.pk|stringformat:'s' %}selected{% endif %}>{{ lab.name }}</option>{% endfor %}</select></div>{% endif %}
+      <button type="submit" class="action-btn primary">Filter</button>
+      <a href="{% url 'inventory_retired' %}" class="action-btn">Clear</a>
+    </form>
+    <div class="retired-export-bar">
+      <div class="retired-select-group">
+        <label class="retired-export-help" for="retired-select-all"><input type="checkbox" class="retired-check-all" id="retired-select-all" aria-describedby="retired-select-help"> Select all on this page <span id="retired-selected-count" aria-live="polite">(0 selected)</span></label>
+        <form method="post" action="{% url 'inventory_retired_remove' %}" id="retired-remove-form">
+          {% csrf_token %}
+          <input type="hidden" name="q" value="{{ search_q }}"><input type="hidden" name="type" value="{{ selected_type }}"><input type="hidden" name="lab" value="{{ selected_lab }}"><input type="hidden" name="per_page" value="{{ per_page }}"><input type="hidden" name="page" value="{{ page_obj.number }}">
+          <button type="submit" class="action-btn danger" id="retired-remove-btn" disabled><svg class="btn-icon" aria-hidden="true"><use href="#icon-trash"/></svg> Remove Selected</button>
+        </form>
+        <span class="retired-export-help" id="retired-select-help">Checkboxes are only for <strong>Remove Selected</strong>: hide records that already have a replacement from this list. Records awaiting replacement can't be selected.</span>
+      </div>
+      <div class="retired-export-actions">
+        <span class="retired-export-help">Export Excel / PDF always includes <strong>every</strong> retired record you can access, including removed rows; search, filters, pages and checkboxes don't change it.</span>
+        <form method="get" action="{% url 'inventory_retired_export' %}">
+          <input type="hidden" name="format" value="xlsx">
+          <button type="submit" class="action-btn"><svg class="btn-icon" aria-hidden="true"><use href="#icon-excel-doc"/></svg> Export Excel</button>
+        </form>
+        <form method="get" action="{% url 'inventory_retired_export' %}">
+          <input type="hidden" name="format" value="pdf">
+          <button type="submit" class="action-btn"><svg class="btn-icon" aria-hidden="true"><use href="#icon-pdf-doc"/></svg> Export PDF</button>
+        </form>
+      </div>
+    </div>
+    <div class="retired-table-scroll">
+      <table class="retired-table"><thead><tr><th scope="col"><span class="retired-muted">Select</span></th><th>Asset tag</th><th>Equipment Type</th><th>Brand / Model</th><th>Previous PC / Lab</th><th>Retired on</th><th>Retirement reason</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>{% for item in items %}<tr>
+        <td>{% if item.removal_block_reason %}<span class="retired-check-cell"><input class="retired-row-check" type="checkbox" value="{{ item.pk }}" disabled aria-label="{{ item.asset_tag|default:item.name }} can't be removed: {{ item.removal_block_reason }}"><span class="retired-reason" title="{{ item.removal_block_reason }}">Awaiting replacement</span></span>{% else %}<input class="retired-row-check" type="checkbox" value="{{ item.pk }}" data-tag="{{ item.asset_tag|default:item.name }}" aria-label="Select {{ item.asset_tag|default:item.name }} for removal from this list"{% if item.pk in preselected %} checked{% endif %}>{% endif %}</td>
+        <td class="retired-tag">{{ item.asset_tag|default:"—" }}</td>
+        <td>{{ item.get_asset_type_display }}</td>
+        <td>{{ item.brand|default:"—" }}{% if item.model_name %} / {{ item.model_name }}{% endif %}</td>
+        <td>{% if item.previous_workstation %}{{ item.previous_workstation.pc_id }}{% else %}Not recorded{% endif %}<div class="retired-muted">{{ item.lab.name }}</div></td>
+        <td>{{ item.retired_at|date:"M j, Y"|default:"Not recorded" }}</td>
+        <td>{{ item.retirement_reason|default:"Not recorded"|truncatechars:55 }}</td>
+        <td><span class="retired-pill">Retired</span>{% if item.replacement %}<div class="retired-muted">Replaced by {{ item.replacement.asset_tag|default:item.replacement.name }}</div>{% else %}<div class="retired-muted">Awaiting replacement</div>{% endif %}</td>
+        <td><a href="{% url 'inventory_detail' item.pk %}" class="action-btn small js-modal-link" aria-label="View retired equipment {{ item.asset_tag|default:item.name }}" title="View details"><svg class="btn-icon" aria-hidden="true"><use href="#icon-eye"/></svg> View</a></td>
+      </tr>{% empty %}<tr><td colspan="9" class="retired-muted">No retired equipment matches the selected filters.</td></tr>{% endfor %}</tbody></table>
+    </div>
+    <div class="retired-page">
+      <span class="retired-muted">{{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }} · page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      <div class="retired-page-links" aria-label="Retired equipment pages">
+        {% if page_obj.has_previous %}<a href="?{{ qs_no_page }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+        {% for link in page_links %}{% if link.is_gap %}<span aria-hidden="true">…</span>{% elif link.is_current %}<span aria-current="page">{{ link.number }}</span>{% else %}<a href="?{{ qs_no_page }}&amp;page={{ link.number }}">{{ link.number }}</a>{% endif %}{% endfor %}
+        {% if page_obj.has_next %}<a href="?{{ qs_no_page }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+      </div>
+      <form method="get"><input type="hidden" name="q" value="{{ search_q }}"><input type="hidden" name="type" value="{{ selected_type }}"><input type="hidden" name="lab" value="{{ selected_lab }}"><label class="retired-muted" for="retired-per-page">Rows per page</label> <select id="retired-per-page" name="per_page" class="form-control" style="display:inline-block;width:auto" onchange="this.form.submit()">{% for n in page_sizes %}<option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></form>
+    </div>
+  </div>
+</div><script>
+(function(){
+  /* Only rows with a recorded replacement have an enabled checkbox; the
+     server re-checks every selected id when Remove Selected is submitted. */
+  const selectAll=document.getElementById('retired-select-all');
+  const rows=Array.from(document.querySelectorAll('.retired-row-check:not(:disabled)'));
+  const count=document.getElementById('retired-selected-count');
+  const form=document.getElementById('retired-remove-form');
+  const button=document.getElementById('retired-remove-btn');
+  if(!selectAll||!count||!form||!button)return;
+  function chosen(){return rows.filter(el=>el.checked);}
+  function refresh(){
+    const selected=chosen().length;
+    count.textContent='('+selected+' selected)';
+    selectAll.disabled=rows.length===0;
+    selectAll.checked=rows.length>0&&selected===rows.length;
+    selectAll.indeterminate=selected>0&&selected<rows.length;
+    button.disabled=selected===0;
+  }
+  selectAll.addEventListener('change',()=>{rows.forEach(el=>el.checked=selectAll.checked);refresh();});
+  rows.forEach(el=>el.addEventListener('change',refresh));
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const picked=chosen();
+    if(!picked.length)return;
+    form.querySelectorAll('input[name="selected"]').forEach(el=>el.remove());
+    picked.forEach(el=>{const h=document.createElement('input');h.type='hidden';h.name='selected';h.value=el.value;form.appendChild(h);});
+    const tags=picked.map(el=>el.dataset.tag).join(', ');
+    compulabConfirmSubmit(form,{title:'Remove from this list?',
+      text:'Remove '+tags+' from Retired Equipment? Their records, retirement details, maintenance logs, replacement links and workstation history are kept, and they still appear in Export Excel / Export PDF.',
+      icon:'warning',confirmButtonText:'Yes, remove from list'});
+  });
+  refresh();
+})();
+</script>
+{% endblock %}

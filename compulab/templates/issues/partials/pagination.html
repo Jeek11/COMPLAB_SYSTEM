@@ -1,0 +1,35 @@
+{# Manage issues pagination. Same um-* markup as Users / Attendance (styled globally in base.html). #}
+{# Always shown, even for one page or no results; unavailable buttons are disabled.              #}
+<nav class="um-pagination mi-pagination" aria-label="Issues pagination">
+  <div class="mi-pag-left">
+    <span aria-live="polite">{% if page_obj.paginator.count %}Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }} issue{{ page_obj.paginator.count|pluralize }}{% else %}Showing 0 of 0 issues{% endif %}</span>
+    <form method="get" action="{% url 'issues' %}">
+      {% for key, value in filters.items %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+      <select name="per_page" class="um-per-page" aria-label="Rows per page" onchange="this.form.submit()">
+        {% for size in page_sizes %}<option value="{{ size }}" {% if per_page == size %}selected{% endif %}>{{ size }} per page</option>{% endfor %}
+      </select>
+      <noscript><button type="submit" class="um-page-btn">Go</button></noscript>
+    </form>
+  </div>
+  <div class="um-page-btns">
+    {% if page_obj.has_previous %}
+      <a class="um-page-btn" href="{{ page_url_prefix }}{{ page_obj.previous_page_number }}" title="Previous page" aria-label="Previous page">&lsaquo;</a>
+    {% else %}
+      <span class="um-page-btn disabled" aria-disabled="true" title="Previous page">&lsaquo;</span>
+    {% endif %}
+    {% for page_no in page_range %}
+      {% if page_no == ellipsis %}
+        <span class="um-page-btn disabled mi-ellipsis" aria-hidden="true">&hellip;</span>
+      {% elif page_no == page_obj.number %}
+        <span class="um-page-btn active" aria-current="page" aria-label="Page {{ page_no }}">{{ page_no }}</span>
+      {% else %}
+        <a class="um-page-btn" href="{{ page_url_prefix }}{{ page_no }}" aria-label="Page {{ page_no }}">{{ page_no }}</a>
+      {% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+      <a class="um-page-btn" href="{{ page_url_prefix }}{{ page_obj.next_page_number }}" title="Next page" aria-label="Next page">&rsaquo;</a>
+    {% else %}
+      <span class="um-page-btn disabled" aria-disabled="true" title="Next page">&rsaquo;</span>
+    {% endif %}
+  </div>
+</nav>

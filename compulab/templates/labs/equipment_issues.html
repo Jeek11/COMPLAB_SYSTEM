@@ -1,0 +1,107 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Reported Issues{% endblock %}
+
+{% block content %}
+{% load modal_extras %}{% auto_open_modal 'equipment_issue_detail' %}{# ?open=<pk> opens an earlier report's modal (notifications) #}
+<style>
+  .ri-filter{ display:grid; grid-template-columns:1.6fr 1fr 1fr 1fr auto auto; gap:12px; align-items:end; }
+  .ri-filter--no-lab{ grid-template-columns:1.6fr 1fr 1fr auto auto; }
+  .ri-filter > *{ min-width:0; }
+  @media (max-width:1100px){ .ri-filter, .ri-filter--no-lab{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:640px){ .ri-filter, .ri-filter--no-lab{ grid-template-columns:1fr; } .ri-table{ display:block; overflow-x:auto; } }
+  .ri-sub{ font-size:11.5px; color:var(--text-faint); }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Reported issues</h1>
+    <div class="sub">Reports linked to inventory equipment, including older equipment-only reports.</div>
+  </div>
+  <div style="display:flex; gap:8px">
+    <a href="{% url 'issue_create' %}" class="action-btn primary js-modal-link"><svg class="btn-icon"><use href="#icon-plus"/></svg> Report issue</a>
+  </div>
+</div>
+{% include "labs/partials/inventory_toolbar.html" with active="issues" %}
+{% include "labs/partials/reported_issues_views.html" with active="equipment" %}
+
+<div class="card" style="margin-bottom:16px;">
+  <form method="get" class="ri-filter{% if lab_locked %} ri-filter--no-lab{% endif %}" aria-label="Filter reports">
+    <div>
+      <label class="form-label" for="riQ">Search</label>
+      <input type="search" name="q" id="riQ" class="form-control" value="{{ f.q }}" placeholder="Title, equipment, tag…">
+    </div>
+    {% if not lab_locked %}
+    <div>
+      <label class="form-label" for="riLab">Laboratory</label>
+      <select name="lab" id="riLab" class="form-control">
+        <option value="">All labs</option>
+        {% for lab in all_labs %}<option value="{{ lab.pk }}" {% if f.lab == lab.pk|stringformat:"s" %}selected{% endif %}>{{ lab.name }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div>
+      <label class="form-label" for="riStatus">Status</label>
+      <select name="status" id="riStatus" class="form-control">
+        <option value="">All</option>
+        {% for v, l in status_choices %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="riPriority">Priority</label>
+      <select name="priority" id="riPriority" class="form-control">
+        <option value="">All</option>
+        {% for v, l in priority_choices %}<option value="{{ v }}" {% if f.priority == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if per_page != page_sizes.0 %}<input type="hidden" name="per_page" value="{{ per_page }}">{% endif %}
+    <div><a href="{% url 'equipment_issues' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-x"/></svg> Clear filters</a></div>
+    <div><button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-filter"/></svg> Apply filters</button></div>
+  </form>
+</div>
+
+<div class="card" id="reported-issues-results">
+  {% if reports %}
+  <table class="table ri-table">
+    <thead><tr><th>Equipment</th><th>Report</th><th>Reporter</th><th>Reported</th><th>Priority</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for issue in reports %}
+        <tr>
+          <td><a href="{% url 'inventory_detail' issue.asset.pk %}" class="js-modal-link">{{ issue.asset.name }}</a><div class="ri-sub">{% if issue.asset.asset_tag %}{{ issue.asset.asset_tag }} · {% endif %}{{ issue.lab.name }}{% if issue.asset.assigned_pc %} · {{ issue.asset.assigned_pc.pc_id }}{% endif %}</div></td>
+          <td style="white-space:normal; max-width:260px">{{ issue.title|truncatechars:70 }}</td>
+          <td>{{ issue.reported_by.display_name|default:"—" }}</td>
+          <td>{{ issue.created_at|date:"M j, Y" }}</td>
+          <td><span class="status-pill pill-{{ issue.priority }}">{{ issue.get_priority_display }}</span></td>
+          <td><span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span></td>
+          <td><a href="{% url 'issue_detail' issue.pk %}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-eye"/></svg> View</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "labs/partials/list_pagination.html" with noun="report" anchor="reported-issues-results" %}
+  {% elif filters_active %}
+    <p class="empty">No report matches these filters. <a href="{% url 'equipment_issues' %}">Clear filters</a></p>
+  {% else %}
+    <p class="empty">No report is linked to inventory equipment yet. Use “Report issue” (choose the Equipment), or link an existing report using “Update issue” under All reports.</p>
+  {% endif %}
+</div>
+
+{% if legacy_reports %}
+<div class="card">
+  <div class="section-title">Earlier equipment reports <span class="ri-sub" style="font-weight:400">· {{ legacy_reports|length }} · older reports retained for the record</span></div>
+  <table class="table ri-table">
+    <thead><tr><th>Equipment</th><th>Reporter</th><th>Reported</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for old in legacy_reports %}
+        <tr>
+          <td>{{ old.equipment.name }}<div class="ri-sub">{{ old.equipment.lab.name }}</div></td>
+          <td>{{ old.reporter.display_name|default:"—" }}</td>
+          <td>{{ old.date_reported|date:"M j, Y" }}</td>
+          <td><span class="status-pill pill-{{ old.status }}">{{ old.get_status_display }}</span></td>
+          <td><a href="{% url 'equipment_issue_detail' old.pk %}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-eye"/></svg> View</a></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

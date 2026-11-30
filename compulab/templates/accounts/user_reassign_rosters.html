@@ -1,0 +1,65 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Reassign Rosters{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Reassign rosters</h1>
+    <div class="sub">{{ target_user.display_name }} · {{ owned_rosters|length }} roster{{ owned_rosters|length|pluralize }}</div>
+  </div>
+</div>
+
+<div class="card" style="max-width:640px">
+  {% if errors %}
+    <div class="form-errors" role="alert" style="margin-bottom:14px; font-size:13px; line-height:1.6; color:var(--red-soft, var(--red));">
+      {% for e in errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+
+  {% if owned_rosters %}
+    <form method="post" action="{% url 'user_reassign_rosters' target_user.pk %}">
+      {% csrf_token %}
+      <p style="font-size:13px; margin-bottom:12px; line-height:1.6;">
+        Both instructors are notified, and each roster's upcoming sessions move to the new instructor.
+        A roster is skipped if the new instructor already teaches at an overlapping time.
+      </p>
+      <label for="all_to" class="form-label" style="display:block; font-size:12px; margin-bottom:4px;">New instructor for all rosters</label>
+      <select id="all_to" name="all_to" class="form-control" style="margin-bottom:16px;">
+        <option value="">Choose an instructor</option>
+        {% for u in candidates %}<option value="{{ u.pk }}" {% if posted.all_to == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
+      </select>
+
+      <table class="table" style="margin-bottom:16px;">
+        <thead><tr><th>Roster</th><th>Lab</th><th>Status</th><th>Assign to (optional)</th></tr></thead>
+        <tbody>
+          {% for roster in owned_rosters %}
+            <tr>
+              <td>{{ roster.name }}</td>
+              <td>{{ roster.lab.name|default:"—" }}</td>
+              <td><span class="status-pill pill-{{ roster.approval_status }}">{{ roster.get_approval_status_display }}</span>{% if roster.status != 'active' %} <span class="status-pill pill-{{ roster.status }}">{{ roster.get_status_display }}</span>{% endif %}</td>
+              <td>
+                <select name="roster_{{ roster.pk }}" class="form-control" aria-label="Instructor for {{ roster.name }}">
+                  <option value="">Same as above</option>
+                  {% for u in candidates %}<option value="{{ u.pk }}">{{ u.display_name }}</option>{% endfor %}
+                </select>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="form-actions">
+        <button type="submit" class="action-btn primary">Reassign rosters</button>
+        <a href="{% url 'user_delete' target_user.pk %}" class="action-btn js-modal-link">Back</a>
+      </div>
+    </form>
+  {% else %}
+    <p style="font-size:13px; margin-bottom:16px;">{{ target_user.display_name }} has no class rosters.</p>
+    <div class="form-actions">
+      <a href="{% url 'user_delete' target_user.pk %}" class="action-btn js-modal-link">Back to delete</a>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

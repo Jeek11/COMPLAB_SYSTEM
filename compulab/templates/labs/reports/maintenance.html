@@ -1,0 +1,104 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}Maintenance Report{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1>Maintenance report</h1>
+    <div class="sub">{{ date_from }} to {{ date_to }}</div>
+  </div>
+  <div style="display:flex; gap:10px;">
+    <a href="{% url 'report_maintenance_export' %}?{{ request.GET.urlencode }}&format=pdf" class="action-btn"><svg class="btn-icon"><use href="#icon-pdf-doc"/></svg> Export as PDF</a>
+    <a href="{% url 'report_maintenance_export' %}?{{ request.GET.urlencode }}&format=excel" class="action-btn primary"><svg class="btn-icon"><use href="#icon-excel-doc"/></svg> Export as Excel</a>
+    <a href="{% url 'analytics' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back</a>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" class="form-row" style="grid-template-columns: 1fr 1fr 1fr auto; align-items:end; gap:10px;">
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">Equipment</label>
+      <select name="equipment" class="form-control">
+        <option value="">All equipment</option>
+        {% for item in all_equipment %}
+          <option value="{{ item.pk }}" {% if selected_equipment == item.pk|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">From</label>
+      <input type="date" name="date_from" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">To</label>
+      <input type="date" name="date_to" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-chart"/></svg> Generate report</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="section-title">Maintenance schedule<span class="count">{{ scheduled|length }} pending</span></div>
+  <table class="table">
+    <thead><tr><th>Equipment</th><th>Scheduled date</th><th>Technician</th><th>Notes</th></tr></thead>
+    <tbody>
+      {% for log in scheduled %}
+        <tr>
+          <td>{{ log.subject_name }}</td>
+          <td>{{ log.maintenance_date }}</td>
+          <td>{{ log.assigned_technician.get_full_name|default:"Unassigned" }}</td>
+          <td style="color:#666">{{ log.notes }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4"><p class="empty">Nothing scheduled in this range.</p></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="section-title">Repairs performed<span class="count">{{ performed|length }} completed</span></div>
+  <table class="table">
+    <thead><tr><th>Equipment</th><th>Date</th><th>Technician</th><th>Completion notes</th></tr></thead>
+    <tbody>
+      {% for log in performed %}
+        <tr>
+          <td>{{ log.subject_name }}</td>
+          <td>{{ log.maintenance_date }}</td>
+          <td>{{ log.assigned_technician.get_full_name|default:"—" }}</td>
+          <td style="color:#666">{{ log.completion_notes|default:log.notes }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4"><p class="empty">No repairs completed in this range.</p></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="section-title">Damaged, needs-inspection &amp; retired equipment<span class="count">{{ damaged|length }} item{{ damaged|length|pluralize }}</span></div>
+  <table class="table">
+    <thead><tr><th>Equipment</th><th>Lab</th><th>Condition</th><th>Status</th><th>Last checked</th></tr></thead>
+    <tbody>
+      {% for item in damaged %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.lab.name }}</td>
+          <td><span class="status-pill pill-{{ item.condition }}">{{ item.get_condition_display }}</span></td>
+          <td><span class="status-pill pill-{{ item.status }}">{{ item.get_status_display }}</span></td>
+          <td>{{ item.last_checked|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5"><p class="empty">No faulty, needs-check, or retired equipment on record.</p></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p style="font-size:12px; color:#8b98a3; margin-top:10px;">
+    Shows current inventory items marked faulty, needing a check, or retired — this is a live status, not limited to the date range above.
+  </p>
+</div>
+
+{% endblock %}

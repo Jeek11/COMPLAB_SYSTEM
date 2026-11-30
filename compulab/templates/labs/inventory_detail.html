@@ -1,0 +1,218 @@
+{% extends base_template|default:"base.html" %}
+{% block title %}{{ item.name }}{% endblock %}
+
+{% block content %}
+{# modal header band hints (hidden; read by appModalDecorate in base.html) #}
+<div hidden data-modal-kind="detail" data-modal-title="{{ item.name }}" data-modal-meta="{% if item.asset_tag %}{{ item.asset_tag }} · {% endif %}{{ item.type_label }} · {{ item.lab.name }}{% if item.assigned_pc %} · {{ item.assigned_pc.pc_id }}{% endif %}" data-modal-status="{{ item.get_status_display }}" data-modal-status-tone="{{ item.status }}"></div>
+
+<div class="page-header">
+  <div>
+    <h1>{{ item.name }}</h1>
+    <div class="sub">{{ item.type_label }} · {{ item.lab.name }}</div>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    {% if item.status == 'retired' %}
+      <span class="status-pill pill-retired" aria-label="Archived retired equipment">Retired · Read-only</span>
+    {% endif %}
+    {% if item.is_active %}
+      <a href="{% url 'inventory_inspect' item.pk %}" class="action-btn js-modal-link"><svg class="btn-icon"><use href="#icon-check"/></svg> Record inspection</a>
+      {% if item.status != 'missing' %}<a href="{% url 'inventory_transfer' item.pk %}" class="action-btn js-modal-link"><svg class="btn-icon"><use href="#icon-arrow-right"/></svg> Transfer</a>{% endif %}
+    {% endif %}
+    {% if request.user.role == 'admin' and item.status != 'retired' %}
+      <a href="{% url 'inventory_update' item.pk %}" class="action-btn primary js-modal-link"><svg class="btn-icon"><use href="#icon-edit"/></svg> Edit equipment</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <div class="section-title">Identification</div>
+    <table class="table">
+      <tr><td>Asset tag</td><td>{{ item.asset_tag|default:"—" }}</td></tr>
+      <tr><td>Equipment Type</td><td>{{ item.get_asset_type_display|default:"—" }}</td></tr>
+      <tr><td>Brand / model</td><td>{% if item.brand or item.model_name %}{{ item.brand }} {{ item.model_name }}{% else %}—{% endif %}</td></tr>
+      <tr><td>Serial number</td><td>{{ item.serial_number|default:"—" }}</td></tr>
+      <tr><td>Date received</td><td>{{ item.date_received|date:"M j, Y"|default:"—" }}</td></tr>
+      {% if item.quantity > 1 or not item.is_tracked %}<tr><td>Quantity</td><td>{{ item.quantity }}</td></tr>{% endif %}
+    </table>
+  </div>
+
+  {% if item.status == 'retired' %}
+  <div class="card">
+    <div class="section-title">Retirement summary · Archived record</div>
+    <p class="helptext">This equipment is retired. Its details and history are available for viewing only.</p>
+    <table class="table">
+      <tr><td>Retirement date</td><td>{{ item.retired_at|date:"M j, Y g:i A"|default:"Not recorded" }}</td></tr>
+      <tr><td>Retirement reason</td><td>{{ item.retirement_reason|default:"Not recorded" }}</td></tr>
+      <tr><td>Retired by</td><td>{{ item.retired_by.display_name|default:"Not recorded" }}</td></tr>
+      <tr><td>Previous workstation (movement history)</td><td>{{ retired_previous_pc.pc_id|default:"Not recorded" }}</td></tr>
+      <tr><td>Current assignment</td><td>{{ item.assigned_pc.pc_id|default:"Unassigned" }}</td></tr>
+    </table>
+  </div>
+  {% endif %}
+  <div class="card">
+    <div class="section-title">Assignment</div>
+    <table class="table">
+      <tr><td>Laboratory</td><td>{{ item.lab.name }}</td></tr>
+      <tr><td>Workstation</td><td>{{ item.assigned_pc.pc_id|default:"Not assigned" }}</td></tr>
+      <tr><td>Custodian</td><td>{{ item.custodian.display_name|default:"—" }}</td></tr>
+    </table>
+    {% if item.notes %}<div class="section-title" style="margin-top:12px">Notes</div><p style="font-size:13px; white-space:pre-line">{{ item.notes }}</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="section-title">Condition and status</div>
+    <table class="table">
+      <tr><td>Condition</td><td><span class="status-pill pill-{{ item.condition }}">{{ item.get_condition_display }}</span>{% if item.needs_inspection %} <span class="status-pill pill-needs_check">Needs inspection</span>{% endif %}</td></tr>
+      {% if not is_modal %}<tr><td>Status</td><td><span class="status-pill pill-{{ item.status }}">{{ item.get_status_display }}</span></td></tr>{% endif %}
+      <tr><td>Last checked</td><td>{{ item.last_checked|date:"M j, Y"|default:"—" }}</td></tr>
+      {% if item.status == 'retired' %}
+        <tr><td>Retired on</td><td>{{ item.retired_at|date:"M j, Y g:i A"|default:"—" }}</td></tr>
+        <tr><td>Retired by</td><td>{{ item.retired_by.display_name|default:"—" }}</td></tr>
+        <tr><td>Reason</td><td>{{ item.retirement_reason|default:"—" }}</td></tr>
+      {% endif %}
+    </table>
+    {% if item.status == 'missing' %}
+    <p class="helptext" style="margin-top:10px">Missing: record an inspection that finds it to bring it back.</p>
+    {% elif item.is_active %}
+    <form method="post" action="{% url 'inventory_status_update' item.pk %}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px;"
+          onsubmit="event.preventDefault(); compulabConfirmSubmit(this, {title: 'Update status?', text: 'The status of this equipment will be changed.', icon: 'question', confirmButtonText: 'Yes, update', confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--green').trim()}); return false;">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="detail">
+      <select name="status" id="statusSelect{{ item.pk }}" aria-label="Status" class="form-control" style="max-width:220px;">
+        {% for value, label in manual_statuses %}
+          <option value="{{ value }}" {% if item.status == value %}selected{% endif %}{% if value == 'under_maintenance' and active_maintenance and item.status == 'under_maintenance' %} disabled{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="reason" placeholder="Reason (if retiring)" aria-label="Reason (if retiring)" class="form-control" style="max-width:200px;">
+      <button type="submit" class="action-btn primary"><svg class="btn-icon"><use href="#icon-check"/></svg> Update status</button>
+    </form>
+    {% if active_maintenance and item.status == 'under_maintenance' %}<p class="helptext" style="margin-top:6px">Already Under maintenance (maintenance #{{ active_maintenance.pk }} in progress): record its completion in Maintenance Logs.</p>{% endif %}
+    <p class="helptext" style="margin-top:6px">Missing is set by a physical inspection; For disposal / Disposed by the disposal step.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="section-title">Reports (Linked reports history)
+      {% if item.is_active %}<a href="{% url 'issue_create' %}?asset={{ item.pk }}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-wrench"/></svg> Report issue</a>{% endif %}
+    </div>
+    {% if linked_issues or open_issues %}
+    <table class="table">
+      <thead><tr><th>Reported</th><th>Title / Findings</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for issue in linked_issues %}
+      <tr>
+        <td>{{ issue.created_at|date:"M j, Y" }}</td>
+        <td style="white-space:normal">{{ issue.title }}</td>
+        <td><span class="status-pill pill-{{ issue.status }}">{{ issue.get_status_display }}</span></td>
+        <td><a href="{% url 'issue_detail' issue.pk %}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-eye"/></svg> View</a></td>
+      </tr>
+      {% endfor %}
+      {% for issue in open_issues %}
+      <tr>
+        <td>{{ issue.date_reported|date:"M j, Y" }}</td>
+        <td style="white-space:normal">{{ issue.description|truncatechars:100 }} <span class="helptext">(Earlier equipment report)</span></td>
+        <td><span class="status-pill pill-open">Open</span></td>
+        <td><a href="{% url 'equipment_issue_detail' issue.pk %}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-eye"/></svg> View</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No reports for this item.</p>
+    {% endif %}
+    {% if unresolved_linked_issues and item.status == 'in_service' %}
+    <p class="helptext" style="margin-top:10px;color:#b45309">Attention: this equipment has an unresolved issue but is currently marked In service. Review the report and reconcile the equipment status.</p>
+    {% endif %}
+
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    Maintenance
+    {% if item.is_active and item.status != 'missing' and item.status != 'for_disposal' and not open_maintenance %}<a href="{% url 'maintenance_schedule' %}?equipment={{ item.pk }}" class="action-btn small js-modal-link"><svg class="btn-icon"><use href="#icon-wrench"/></svg> Schedule maintenance</a>{% endif %}
+  </div>
+  <table class="table">
+    <thead><tr><th>Date</th><th>Technician</th><th>Status</th><th>Problem / work performed</th></tr></thead>
+    <tbody>
+      {% for log in maintenance_logs %}
+        <tr>
+          <td>{{ log.maintenance_date|date:"M d, Y" }}</td>
+          <td>{{ log.assigned_technician.get_full_name|default:"—" }}</td>
+          <td>
+            <span class="status-pill {% if log.state == 'completed' %}pill-resolved{% elif log.state == 'in_progress' %}pill-in_progress{% else %}pill-pending{% endif %}">{{ log.state_label }}</span>
+            {% if log.outcome %}<div class="helptext">{{ log.get_outcome_display }}</div>{% endif %}
+          </td>
+          <td style="white-space:normal; color:var(--text-dim)">{{ log.completion_notes|default:log.problem|default:log.notes|default:"—"|truncatechars:120 }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4"><p class="empty">No maintenance history yet.</p></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <div class="section-title">Inspections</div>
+    <table class="table">
+      <thead><tr><th>Date</th><th>Inspector</th><th>Result</th><th>Findings</th></tr></thead>
+      <tbody>
+      {% for ins in inspections %}
+        <tr>
+          <td>{{ ins.inspected_on|date:"M j, Y" }}</td>
+          <td>{{ ins.inspector.display_name|default:"—" }}</td>
+          <td>{% if ins.located %}<span class="status-pill pill-{{ ins.observed_condition }}">Found · {{ ins.get_observed_condition_display }}</span>{% else %}<span class="status-pill pill-missing">Not found</span>{% if ins.discrepancy_issue %}<div class="helptext">Report: {{ ins.discrepancy_issue.title|truncatechars:40 }} ({{ ins.discrepancy_issue.get_status_display }})</div>{% endif %}{% endif %}</td>
+          <td style="white-space:normal">{{ ins.findings|default:"—"|truncatechars:90 }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4"><p class="empty">No inspection recorded yet.</p></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="section-title">Transfers and replacements</div>
+    {% if history %}
+    <ol class="ah-list" aria-label="Transfer and replacement history, newest first">
+      {% for e in history %}
+      <li class="ah-item ah-{{ e.kind }}">
+        <div class="ah-head">
+          <span class="ah-type">{{ e.label }}</span>
+          <time class="ah-date" datetime="{{ e.date|date:'Y-m-d' }}">{{ e.date|date:"M j, Y" }}</time>
+        </div>
+        <p class="ah-sentence">{{ e.sentence }}</p>
+        {% if e.kind == 'transfer' and e.note %}<p class="ah-meta">Note: {{ e.note|truncatechars:120 }}</p>{% endif %}
+        <p class="ah-meta">Recorded by {% if e.recorded_by %}{{ e.recorded_by }}{% else %}<span class="ah-muted">not recorded</span>{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="empty">No transfers or replacements yet.</p>
+    {% endif %}
+    <style>
+    .ah-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+    .ah-item{ padding:10px 0 10px 14px; border-left:2px solid var(--border); position:relative; }
+    .ah-item + .ah-item{ border-top:1px solid var(--border); }
+    .ah-item::before{ content:''; position:absolute; left:-5px; top:15px; width:8px; height:8px; border-radius:50%; background:var(--text-faint); }
+    .ah-replaced::before{ background:var(--amber); } .ah-replacement::before{ background:var(--green); } .ah-transfer::before{ background:var(--blue, #315efb); }
+    .ah-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+    .ah-type{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim); }
+    .ah-date{ font-size:11.5px; color:var(--text-faint); white-space:nowrap; }
+    .ah-sentence{ margin:3px 0 2px; font-size:13px; line-height:1.5; color:var(--text); overflow-wrap:anywhere; }
+    .ah-meta{ margin:0; font-size:11.5px; color:var(--text-dim); overflow-wrap:anywhere; }
+    .ah-muted{ color:var(--text-faint); }
+    .ah-link{ font-weight:600; }
+    .ah-ref{ font-weight:600; }
+    </style>
+  </div>
+</div>
+
+{% if not is_modal %}{# in a modal the header X closes it #}
+<div class="card" data-modal-footer>
+  <a href="{% url 'inventory' %}" class="action-btn"><svg class="btn-icon"><use href="#icon-arrow-left"/></svg> Back to inventory</a>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,30 @@
+{% comment %}
+Keeps marked parts of a dashboard current without a page reload: every
+{{ interval }} ms (default 15 s) the page is fetched again and each element
+with data-live-region="name" is replaced by its fresh copy, only when it
+changed and only while the user is not focused inside it. Nothing runs while
+the tab is hidden. The server computes every number (labs/pc_monitor.py).
+{% endcomment %}
+<script>
+(function () {
+  if (!document.querySelector('[data-live-region]')) return;
+  var busy = false;
+  setInterval(function () {
+    if (busy || document.hidden) return;
+    busy = true;
+    fetch(window.location.href, { credentials: 'same-origin' })
+      .then(function (res) { return res.ok ? res.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        document.querySelectorAll('[data-live-region]').forEach(function (el) {
+          if (el.contains(document.activeElement)) return;
+          var fresh = doc.querySelector('[data-live-region="' + el.dataset.liveRegion + '"]');
+          if (fresh && fresh.innerHTML !== el.innerHTML) el.innerHTML = fresh.innerHTML;
+        });
+      })
+      .catch(function () { /* keep what is on screen; try again next time */ })
+      .then(function () { busy = false; });
+  }, {{ interval|default:15000 }});
+})();
+</script>
