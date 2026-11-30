@@ -186,7 +186,7 @@ class ConnectionMonitorTests(TestCase):
             listed = self.client.get(reverse('pc_status'), {'status': key}).context['total_filtered']
             self.assertEqual(listed, value, key)
         # no PC whose heartbeat expired is ever listed as Available
-        available = {pc.pc_id for pc in self.client.get(reverse('pc_status'), {'status': 'online'}).context['page_obj'].object_list}
+        available = {pc.pc_id for pc in self.client.get(reverse('pc_status'), {'status': 'online'}).context['pc_rows']}
         self.assertNotIn('PC 02', available)
         self.assertNotIn('PC 05', available)
 

@@ -1063,11 +1063,9 @@ PC_STATUS_LIVE_REFRESH_SECONDS = 10
 class PCStatusView(RoleRequiredMixin, TemplateView):
     allowed_roles = ['admin', 'incharge']
     template_name = 'labs/pc_status.html'
-    PAGE_SIZE = 10
 
     def get_context_data(self, **kwargs):
         from django.conf import settings
-        from django.core.paginator import Paginator
         from django.db.models import Q
         from accounts.models import ActivityLog
         ctx = super().get_context_data(**kwargs)
@@ -1199,7 +1197,10 @@ class PCStatusView(RoleRequiredMixin, TemplateView):
             ctx['total_filtered'] = logs.count()
             return ctx
 
-        # ---- live PC list — filterable + paginated ----
+        # ---- live PC list — filterable. Every filtered row is rendered;
+        # the page shows them a page at a time in the browser
+        # (static/js/pc_list_pager.js), so live polling and bulk selection
+        # cover all of them. An old ?page= link is simply ignored. ----
         list_qs = all_scoped_pcs if show_inactive else pcs_qs
         if lab_id:
             list_qs = list_qs.filter(lab_id=lab_id)
@@ -1230,28 +1231,28 @@ class PCStatusView(RoleRequiredMixin, TemplateView):
         list_qs = list_qs.order_by('lab__name', 'pc_id')
         ctx['total_filtered'] = list_qs.count()
 
-        paginator = Paginator(list_qs, self.PAGE_SIZE)
-        page_obj = paginator.get_page(self.request.GET.get('page', 1))
-        ctx['page_obj'] = page_obj
         from labs.pc_state import annotate_rows
         from labs.network import stuck_session_reason
-        page_obj.object_list = annotate_rows(agents.annotate(list(page_obj.object_list)))
+        # Per-row data below is looked up in batches for the whole list, so
+        # the number of queries does not grow with the number of PCs.
+        pc_rows = annotate_rows(agents.annotate(list(list_qs)))
+        ctx['pc_rows'] = pc_rows
         # Force Release is offered only for a confirmed stuck session (the
         # same rule the automatic safety net uses); re-checked on POST.
         _stuck_now = timezone.localtime()
-        for pc in page_obj.object_list:
+        for pc in pc_rows:
             pc.stuck_reason = stuck_session_reason(pc, _stuck_now)
         # Deactivate / Retire / Reactivate / Delete buttons (labs.pc_lifecycle),
-        # history counted for the whole page at once.
+        # history counted for the whole list at once.
         from labs.pc_lifecycle import history_counts_for
-        _history = history_counts_for([pc.pk for pc in page_obj.object_list])
-        for pc in page_obj.object_list:
+        _history = history_counts_for([pc.pk for pc in pc_rows])
+        for pc in pc_rows:
             pc.lifecycle_buttons = _lifecycle_buttons(pc, _history[pc.pk])
 
         # Real "login time" per in-use PC — taken from its most recent
         # pc_unlock activity log entry (PC.last_active alone doesn't tell us
         # when the *current* session started).
-        in_use_ids = [pc.pk for pc in page_obj.object_list if pc.status == 'in_use']
+        in_use_ids = [pc.pk for pc in pc_rows if pc.status == 'in_use']
         latest_unlocks = {}
         if in_use_ids:
             for log in ActivityLog.objects.filter(action='pc_unlock', pc_id__in=in_use_ids).order_by('pc_id', '-created_at'):
@@ -1272,7 +1273,7 @@ class PCStatusView(RoleRequiredMixin, TemplateView):
             ).order_by('pc_id', '-checked_in_at'):
                 latest_checkin_types.setdefault(ci.pc_id, ci.checkin_type)
 
-        for pc in page_obj.object_list:
+        for pc in pc_rows:
             pc.login_time = latest_unlocks.get(pc.pk)
             label = CHECKIN_TYPE_LABELS.get(latest_checkin_types.get(pc.pk))
             if label:
@@ -3458,7 +3459,19 @@ def pc_bulk_lifecycle(request):
                                   + '; '.join(f'{label} ({why})' for label, why in skipped))
     if not done and not skipped:
         messages.info(request, 'No PCs selected.')
-    return redirect(reverse('pc_status') + ('?inactive=1' if request.POST.get('inactive') == '1' else ''))
+    # Back to the same filtered list (lab / status / search / Show inactive).
+    back = {
+        'inactive': '1' if request.POST.get('inactive') == '1' else '',
+        'lab': request.POST.get('lab', '') if str(request.POST.get('lab', '')).isdigit() else '',
+        'status': request.POST.get('status', '') if request.POST.get('status', '') in PC_LIST_STATUS_FILTERS else '',
+        'q': request.POST.get('q', '').strip()[:100],
+    }
+    query = urlencode({k: v for k, v in back.items() if v})
+    return redirect(reverse('pc_status') + (f'?{query}' if query else ''))
+
+
+# The PC Power Status list's ?status= values (see PCStatusView).
+PC_LIST_STATUS_FILTERS = ('online', 'offline', 'in_use', 'blocked', 'available', 'restricted')
 
 
 # ---- Inventory management (create/edit/delete) ----

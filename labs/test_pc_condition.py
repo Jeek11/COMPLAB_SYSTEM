@@ -758,12 +758,12 @@ class PCConditionTests(TestCase):
         # its automatic status 'online'); the buckets still add up.
         self.assertEqual((response.context['available_count'], response.context['blocked_count'],
                           response.context['offline_count'], response.context['in_use_count']), (0, 1, 1, 0))
-        filtered = self.client.get(reverse('pc_status'), {'status': 'online'}).context['page_obj'].object_list
+        filtered = self.client.get(reverse('pc_status'), {'status': 'online'}).context['pc_rows']
         self.assertEqual([p.pc_id for p in filtered], [])
-        blocked = self.client.get(reverse('pc_status'), {'status': 'blocked'}).context['page_obj'].object_list
+        blocked = self.client.get(reverse('pc_status'), {'status': 'blocked'}).context['pc_rows']
         self.assertEqual([p.pc_id for p in blocked], ['PC-01'])
         # a manual condition is not an automatic status filter: ignored, not a 500
-        ignored = self.client.get(reverse('pc_status'), {'status': 'maintenance'}).context['page_obj'].object_list
+        ignored = self.client.get(reverse('pc_status'), {'status': 'maintenance'}).context['pc_rows']
         self.assertEqual([p.pc_id for p in ignored], ['PC-01', 'PC-02'])
 
     def test_condition_replicates_but_its_local_links_do_not(self):
