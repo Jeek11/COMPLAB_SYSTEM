@@ -78,3 +78,6 @@ _to_delete/
 /templates/
 # Unused 2.7 MB image (the login page uses login-bg.jpg).
 /static/img/login-bg.png
+
+# Old local copy of labs/views.py, kept on disk only (not part of the project).
+/labs/views-old.py
