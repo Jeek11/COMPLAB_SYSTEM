@@ -196,7 +196,7 @@ class InchargeDashboardTests(TestCase):
         for key in ('available', 'in_use', 'offline', 'restricted'):
             ctx = self.open_url(self.ic, d['urls'][key]).context
             self.assertEqual(ctx['total_filtered'], d[key], key)
-        names = lambda key: sorted(pc.pc_id for pc in self.open_url(self.ic, d['urls'][key]).context['page_obj'].object_list)
+        names = lambda key: sorted(pc.pc_id for pc in self.open_url(self.ic, d['urls'][key]).context['pc_rows'])
         self.assertEqual(names('available'), ['PC 01', 'PC 05'])
         self.assertEqual(names('restricted'), ['PC 02', 'PC 04', 'PC 06', 'PC 07', 'PC 08', 'PC 09'])
 

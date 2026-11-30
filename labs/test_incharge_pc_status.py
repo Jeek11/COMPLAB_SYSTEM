@@ -83,7 +83,7 @@ class InchargePcStatusTests(TestCase):
             self.assertEqual((c['in_use_pct'], c['available_pct'], c['offline_pct']), (25, 25, 50))  # distribution
             self.assertEqual([(u['lab'].name, u['in_use'], u['total']) for u in c['lab_usage']], [('Lab 01', 1, 4)])
             self.assertEqual(c['total_filtered'], 4)
-            self.assertEqual(sorted(pc.pc_id for pc in c['page_obj'].object_list), ['PC 01', 'PC 02', 'PC 03', 'PC 04'])
+            self.assertEqual(sorted(pc.pc_id for pc in c['pc_rows']), ['PC 01', 'PC 02', 'PC 03', 'PC 04'])
             self.assertEqual(list(c['recent_activities']), [])
             html = r.content.decode()
             self.assertNotIn('PC 21', html)

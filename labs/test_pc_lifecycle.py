@@ -77,11 +77,11 @@ class LifecycleTests(TestCase):
         page = self.client.get(reverse('pc_status'))
         self.assertEqual(page.context['total_pcs'], 2)                      # pc02 + Lab 02's PC
         self.assertEqual([u['total'] for u in page.context['lab_usage'] if u['lab'] == self.lab], [1])
-        self.assertNotIn(self.pc01, list(page.context['page_obj'].object_list))
+        self.assertNotIn(self.pc01, list(page.context['pc_rows']))
         self.assertEqual(self.client.get(reverse('pc_status_api')).json()['summary']['total'], 2)
         # "Show inactive" lists it, badged, without counting it
         shown = self.client.get(reverse('pc_status') + '?inactive=1')
-        self.assertIn(self.pc01, list(shown.context['page_obj'].object_list))
+        self.assertIn(self.pc01, list(shown.context['pc_rows']))
         self.assertEqual(shown.context['total_pcs'], 2)
         self.assertContains(shown, 'pc-life-badge pc-life-inactive')
         self.assertTrue(ActivityLog.objects.filter(action='pc_deactivate', pc=self.pc01,
